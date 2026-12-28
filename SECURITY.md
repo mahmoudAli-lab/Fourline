@@ -1,0 +1,22 @@
+# Security and privacy
+
+Fourline is a local development tool for trusted projects. Start with its offline demo. Use disposable environments without production credentials for sensitive tasks.
+
+## What executes
+
+- An operator selects a trusted repository, provider and check commands. Inspect Git config, filters, hooks, project skills, dependency installation scripts and CLI settings before starting. Git operations themselves can invoke configured programs.
+- The built-in coding CLI adapters request limited read access and expect structured responses. A provider may access more than the explicitly included files, depending on its own configuration. Custom commands run as your operating-system user. Their trust boundary is the process you supply.
+- Only the runner applies structured literal edits. It rejects absolute paths, traversal, symlinks, common credential paths, Git internals and selected tool and workflow directories. This is a conservative filter. It cannot recognize every secret, dangerous dependency or business rule.
+- The runner checks Git state before advancing. Ignored files, system configuration, external services and subprocesses are outside the Git tree. Worktree separation does not isolate a malicious process.
+- Approval to run tests executes project-controlled code, including changes to scripts or dependencies. Inspect the patch and commands first. Common provider and cloud credential variables are removed for the checks, but local files, credential stores and other environment variables can remain accessible.
+- The local operator owns the job JSON, policy and approvals. This is a workflow aid. For independent enforcement use protected branches, required CI, code owners and organizational controls. Never grant untrusted issues or pull requests unrestricted access to an authenticated runner.
+
+## Data flow
+
+Manual mode writes a local prompt. Direct API modes send the prompt, which may contain the task, selected source code, project context, file names, test command arguments, prior decisions and a diff. The default omits raw failed check output from the repair prompt. CLI providers can gather additional context. Review any uploaded files and restrict access to job directories. Keep secrets out of all prompts, configs and logs. Apply your organization’s data residency, model approval and retention rules.
+
+The private dashboard includes project and branch names, task titles, file names, check results, Git identifiers and timing. Review it before sharing. Only an explicit `fourline pr` publishes through the built-in GitHub integration. Read the PR text first. It may contain model-generated links, mentions or issue references. Never attach job data to a public issue.
+
+## Reporting an issue
+
+Use the repository’s private vulnerability reporting page if enabled, or contact the maintainer privately through a verified channel. Include the version and a minimal example with synthetic data. Keep credentials, private code and personal data out of reports.
