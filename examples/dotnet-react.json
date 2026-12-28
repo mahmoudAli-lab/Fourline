@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "provider": "codex",
+  "roleProviders": {
+    "review": "claude",
+    "security": "claude",
+    "accessibility": "claude"
+  },
+  "command": [],
+  "timeoutSeconds": 900,
+  "maxRepairs": 1,
+  "shareFailureOutput": false,
+  "protected": ["infra/*", "deploy/*", "*/Migrations/*", "*/appsettings*.json"],
+  "protectExisting": ["tests/*", "web/src/*.test.tsx"],
+  "securityGlobs": ["*Auth*", "*Policy*", "*Token*", "*Permission*", "*.csproj", "*package.json"],
+  "checks": [
+    ["dotnet", "restore", "Shop.sln"],
+    ["dotnet", "build", "Shop.sln", "--configuration", "Release", "--no-restore"],
+    ["dotnet", "test", "Shop.sln", "--configuration", "Release", "--no-build"],
+    ["npm", "--prefix", "web", "ci"],
+    ["npm", "--prefix", "web", "run", "lint"],
+    ["npm", "--prefix", "web", "run", "test:ci"],
+    ["npm", "--prefix", "web", "run", "build"]
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "provider": "claude",
+  "roleProviders": {"review": "codex"},
+  "command": [],
+  "timeoutSeconds": 600,
+  "maxRepairs": 1,
+  "shareFailureOutput": false,
+  "protected": ["infra/*", "alembic/*"],
+  "protectExisting": ["tests/fixtures/*"],
+  "securityGlobs": ["*auth*", "*tenant*", "*identity*", "*token*", "pyproject.toml"],
+  "checks": [
+    ["{python}", "-m", "ruff", "check", "."],
+    ["{python}", "-m", "pytest", "-q"]
+  ]
+}
