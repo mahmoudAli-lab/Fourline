@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Fourline · Factory runs</title>
+<style>
+:root{color-scheme:light;--text:#142f30;--muted:#516966;--rule:#d8e2dd;--green:#006654;--mint:#e1f4ec;--amber:#875007;--red:#a33822}
+*{box-sizing:border-box}body{margin:0;color:var(--text);background:#f4f6f3;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button{border:none;background:none}button:hover{background:#edf4ef}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #148c70;outline-offset:2px}
+.bar{background:#103433;color:white}.container{max-width:1220px;margin:auto;padding:0 36px}.bar .container,.flex{display:flex;align-items:center;gap:12px}.bar .container{height:68px}.brand{font-size:21px;font-weight:720;letter-spacing:-.7px}.mark{width:30px;height:30px;display:grid;grid-template-columns:repeat(3,6px);gap:3px;align-items:center;transform:skew(-15deg)}.mark i{height:19px;border-radius:4px;background:#a4efd5}.mark i:nth-child(2){height:29px}.mark i:last-child{height:12px}.project{padding-left:22px;border-left:1px solid #628682;margin-left:12px;font-family:ui-monospace,monospace;font-size:14px;color:#c9e6d9;max-width:50%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top{display:flex;align-items:flex-end;justify-content:space-between;margin:33px 0 23px;gap:14px;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,3vw,37px);letter-spacing:-1.25px;line-height:1.15}h2{font-size:23px;letter-spacing:-.6px;line-height:1.3;overflow-wrap:anywhere}h3{font-size:15px;font-weight:650}small,.sub{color:var(--muted);font-size:13px}.workspace{display:grid;grid-template-columns:306px minmax(0,1fr);align-items:start;gap:20px;margin-bottom:36px}
+aside,article{background:white;border:1px solid var(--rule);border-radius:16px;box-shadow:0 2px 3px #274f4010;min-width:0}aside{padding:18px 12px}.asideHead{padding:0 5px 15px;justify-content:space-between}.asideHead h3{font-size:17px}select,input{font-size:13px;border:1px solid var(--rule);border-radius:7px;background:white;padding:7px 8px}input{width:100%;margin-bottom:13px;padding:10px 12px}.jobs{max-height:62vh;overflow:auto;display:grid;gap:7px}
+.job{width:100%;text-align:left;padding:14px;border:1px solid transparent;border-radius:10px;display:grid;gap:6px;min-width:0}.job[aria-pressed=true]{border-color:#6fb39e;background:#f0faf5}.job .task{font-size:14px;font-weight:590;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.mono,code{font:13px/1.5 ui-monospace,"SFMono-Regular",Consolas,monospace;overflow-wrap:anywhere}.mono{color:var(--muted)}.chip{display:inline-flex;align-items:center;gap:6px;line-height:1.5;font-size:12px;font-weight:630;white-space:nowrap;border-radius:6px;padding:4px 9px;width:fit-content;background:#e8f0f7;color:#235379}.chip:before{content:"";height:6px;width:6px;border-radius:100%;background:currentColor}.good{color:var(--green);background:var(--mint)}.bad{color:var(--red);background:#ffece6}.wait{color:var(--amber);background:#fff1d2}.detail{padding:26px 28px 0}.between{justify-content:space-between;flex-wrap:wrap}.detail h2{margin:15px 0 13px}.meta{display:flex;gap:8px 18px;font-size:13px;color:var(--muted);flex-wrap:wrap}.meta strong{color:var(--text)}
+.flow{display:flex;margin:27px 0 22px;gap:0;justify-content:space-between}.step{position:relative;text-align:center;flex:1;font-size:12px;color:var(--muted);font-weight:550;min-width:0}.step:before{content:"";left:-50%;width:100%;height:2px;background:#dde6e1;position:absolute;top:13px}.step:first-child:before{display:none}.step.done:before,.step.current:before{background:#62bc9c}.dot{display:grid;place-items:center;position:relative;margin:0 auto 7px;border-radius:50%;width:28px;height:28px;background:#e8eeea;color:var(--muted);border:3px solid white;box-shadow:0 0 0 1px var(--rule);font-size:13px}.done .dot{background:#117660;color:white;box-shadow:0 0 0 1px #8acfb4}.current .dot{background:#ffdf98;color:#865609;box-shadow:0 0 0 1px #ddbb6e}
+.tabs{display:flex;gap:17px;border-bottom:1px solid var(--rule);padding:0 27px}.tabs button{padding:10px 3px 13px;font-size:14px;font-weight:620;color:var(--muted);border-bottom:3px solid transparent}.tabs button[aria-pressed=true]{color:var(--green);border-bottom-color:var(--green)}
+#pane{padding:23px 28px 26px}.logrow{display:flex;padding:12px 0;gap:14px;align-items:center;border-bottom:1px solid #e6ece8;font-size:14px}.logrow:last-child{border-bottom:0}.logrow .right{margin-left:auto;text-align:right}.logrow b{font-weight:570}.logrow code{min-width:0}.logrow .sub{font-size:12px}.next{background:#f4f7f5;border-radius:10px;padding:15px 16px;margin-top:18px}.next code{display:block;font-size:13px;margin-top:8px;color:#125845;white-space:pre-wrap}.next button{font-size:13px;color:var(--green);font-weight:650;padding:4px 8px;border:1px solid #b9d1c5;border-radius:6px;background:white}.empty{padding:22px 10px;color:var(--muted)}.faint{color:var(--muted);font-size:13px;margin-top:10px}
+@media(max-width:850px){.container{padding:0 19px}.workspace{grid-template-columns:245px minmax(0,1fr);gap:14px}.detail,#pane{padding-left:18px;padding-right:18px}.tabs{padding:0 18px}.step{font-size:11px}}
+@media(max-width:700px){.bar .container{height:58px}.container{padding:0 13px}.top{margin:21px 0 16px;gap:7px}.workspace{display:block}.jobs{max-height:193px}.job{padding:10px}.job .task{-webkit-line-clamp:2}aside{margin-bottom:14px;padding:12px}.asideHead{padding-bottom:10px}.detail{padding-top:17px}h2{font-size:19px}.flow{margin:19px -10px 13px}.step{font-size:10px}.logrow{gap:9px;font-size:13px}.meta{gap:5px 13px}.tabs{gap:12px}.tabs button{font-size:13px}.project{margin-left:3px;padding-left:13px}.next{padding:13px}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="container"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand">Fourline</span><span id="project" class="project"></span></div></header>
+<main class="container">
+<div class="top"><h1>Factory runs</h1><span id="stamp" class="sub"></span></div>
+<div class="workspace">
+<aside><div class="asideHead flex"><h3 id="count">Jobs</h3><select id="filter" aria-label="Filter jobs"><option value="all">All states</option><option value="wait">Needs input</option><option value="active">In progress</option><option value="bad">Blocked</option><option value="good">Finished</option></select></div>
+<input type="search" id="search" aria-label="Search jobs" placeholder="Search jobs"><div id="jobs" class="jobs"></div></aside>
+<article id="details" aria-live="polite"></article>
+</div></main>
+<script type="application/json" id="snapshot">__FOURLINE_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("snapshot").textContent);
+let selected=data.jobs[0]?.id,tab="Overview";
+const stages=["Intake","Plan","Build","Checks","Review","Commit"];
+const groups=[["intake","story","approve-story","needs-info","declined"],["plan","approve-plan"],["backend","frontend","tests","repair"],["approve-checks","checks","blocked"],["review","accessibility","security"],["approve-commit"]];
+function state(j){
+  if(["committed","published"].includes(j.stage))return "good";
+  if(["blocked","declined"].includes(j.stage))return "bad";
+  if(j.waiting||j.stage.startsWith("approve-")||j.stage==="needs-info")return "wait";
+  return "active";
+}
+function label(s){return s.replace(/-/g," ").replace(/^\w/,c=>c.toUpperCase())}
+function el(tag,kind,txt){let e=document.createElement(tag);e.className=kind||"";if(txt!=null)e.textContent=txt;return e}
+function chip(j){return el("span","chip "+state(j),j.waiting?"Reply needed":label(j.stage))}
+function stamp(d){return new Date(d).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
+function row(title,subtitle,value,badge){
+ const r=el("div","logrow"),l=el("div");l.append(el("b","",title),el("div","sub",subtitle));r.append(l);
+ if(value)r.append(el("span","sub right",value));if(badge)r.append(badge);return r;
+}
+function renderPane(j){
+ const pane=$("pane");pane.replaceChildren();
+ const gates=j.events.filter(e=>e.action==="checks");
+ if(tab==="Overview"){
+   pane.append(el("h3","","Check history"));
+   if(!gates.length)pane.append(el("p","faint","No checks have run yet."));
+   gates.forEach((g,i)=>pane.append(row("Attempt "+(i+1),stamp(g.at),g.seconds+"s",
+       el("span","chip "+(g.passed?"good":"bad"),g.passed?"Passed":"Failed"))));
+   const roles=j.events.filter(e=>e.provider),tools=[...new Set(roles.map(e=>label(e.provider)))];
+   if(roles.length)pane.append(el("p","faint",roles.length+" role responses via "+tools.join(", ")));
+   const next=el("div","next"),cap=el("div","flex between"),btn=el("button","","Copy");
+   cap.append(el("h3","",j.stage==="committed"?"Inspect local commit":j.stage==="published"?"Draft pull request":"Next action"),btn);
+   const code=el("code","",j.next);
+   btn.onclick=async()=>{try{await navigator.clipboard.writeText(j.next);btn.textContent="Copied"}catch{const sel=getSelection(),r=document.createRange();r.selectNodeContents(code);sel.removeAllRanges();sel.addRange(r);btn.textContent="Selected"}};
+   next.append(cap,code);pane.append(next);
+ } else if(tab==="Activity"){
+   for(const e of [...j.events].reverse()){
+     let label2=[stamp(e.at),e.provider&&label(e.provider),e.seconds!=null&&e.seconds+"s"].filter(Boolean).join(" · ");
+     if(e.total_cost_usd!=null)label2+=" · $"+Number(e.total_cost_usd).toFixed(4);
+     if(e.input_tokens!=null)label2+=" · "+e.input_tokens+" in / "+e.output_tokens+" out";
+     pane.append(row(label(e.action),label2,"",e.passed==null?null:el("span","chip "+(e.passed?"good":"bad"),e.passed?"Passed":"Failed")));
+   }
+ } else {
+   pane.append(el("h3","","Changed files"));
+   if(!j.touched?.length)pane.append(el("p","faint","No files have changed yet."));
+   for(const file of j.touched||[]){const r=el("div","logrow");r.append(el("code","",file));pane.append(r)}
+   pane.append(el("p","faint","Run fourline show "+j.id+" to locate the full patch and review notes."));
+ }
+}
+function detail(j){
+ const out=$("details");out.replaceChildren();
+ if(!j){out.append(el("div","empty",data.jobs.length?"No matching jobs. Change the filter or search.":"Start a job with fourline new, then generate another snapshot."));return}
+ const head=el("section","detail"),top=el("div","flex between");top.append(el("span","mono",j.branch),chip(j));
+ const meta=el("div","meta");meta.append(el("span","",label(j.risk)+" risk"),el("span","","Round "+j.round),el("span","mono",j.commit?"Commit "+j.commit.slice(0,8):"Base "+j.base.slice(0,8)));
+ const flow=el("div","flow");const cur=state(j)==="good"?6:groups.findIndex(g=>g.includes(j.stage));
+ stages.forEach((s,i)=>{const a=el("div","step "+(i<cur?"done":i===cur?"current":""));a.append(el("span","dot",i<cur?"✓":i===cur?"•":""),el("span","",s));flow.append(a)});
+ head.append(top,el("h2","",j.title),meta,flow);
+ const tabs=el("nav","tabs");tabs.setAttribute("aria-label","Job details");
+ for(const name of ["Overview","Activity","Files"]){
+   const b=el("button","",name);b.setAttribute("aria-pressed",String(name===tab));
+   b.onclick=()=>{tab=name;for(const btn of tabs.children)btn.setAttribute("aria-pressed",String(btn===b));renderPane(j)};tabs.append(b);
+ }
+ const pane=el("section");pane.id="pane";out.append(head,tabs,pane);renderPane(j);
+}
+function display(){
+ const filter=$("filter").value,search=$("search").value.trim().toLowerCase();
+ const jobs=data.jobs.filter(j=>(filter==="all"||filter===state(j))&&(j.id+" "+j.title).toLowerCase().includes(search));
+ if(!jobs.some(j=>j.id===selected))selected=jobs[0]?.id;
+ $("count").textContent="Jobs ("+jobs.length+")";$("jobs").replaceChildren();
+ for(const j of jobs){
+   const b=el("button","job");b.setAttribute("aria-pressed",String(j.id===selected));b.append(el("span","mono",j.id),el("span","task",j.title),chip(j));
+   b.onclick=()=>{selected=j.id;tab="Overview";for(const btn of $("jobs").children)btn.setAttribute("aria-pressed",String(btn===b));detail(j)};
+   $("jobs").append(b);
+ }
+ detail(jobs.find(j=>j.id===selected));
+}
+$("project").textContent=data.project;$("stamp").textContent="Local snapshot · "+stamp(data.generated);
+$("filter").onchange=display;$("search").oninput=display;display();
+</script>
+</body></html>
