@@ -102,7 +102,46 @@ fourline use threshold manual --role review
 fourline run threshold
 ```
 
-`fourline use threshold manual` switches **all remaining roles** and clears per-role overrides. It leaves prior outputs and approvals in place. If a pending prompt changes, generate a fresh prompt with `fourline run threshold` before sending a response. An old answer may describe the wrong role.
+`fourline use threshold manual` switches **all remaining roles** when the saved policy allows it and clears per-role overrides. It leaves prior outputs and approvals in place. If a pending prompt changes, generate a fresh prompt with `fourline run threshold` before sending a response. An old answer may describe the wrong role.
+
+## Require an independent reviewer
+
+The source build supports `--independent-review` on `new` and `sync`. Set it before starting a job. A reviewer selected with `--reviewer` alone controls routing. Add the flag to enforce separation.
+
+```sh
+fourline new dates "Reject invalid date ranges and add tests" --provider claude --reviewer codex --independent-review
+fourline run dates
+```
+
+To make this a project default, merge these fields into the generated configuration, keep your real checks and run `fourline doctor`.
+
+```json
+{
+  "provider": "claude",
+  "independentReview": true,
+  "roleProviders": {
+    "review": "codex",
+    "security": "codex",
+    "accessibility": "codex"
+  }
+}
+```
+
+- Fourline checks all potential code, test and repair writers against every review route, including security and accessibility. Previous writers still count after a provider change.
+- For CLI routes, Fourline treats Claude Code and Anthropic as one family, and Codex and OpenAI as another. It trusts the configured CLI. Check any custom gateway or model routing yourself.
+- The reviewer receives the request, story, plan, selected sources, staged diff and check results. Fourline omits the writers’ explanations and earlier verdicts from that prompt.
+- If a reviewer fails, fix the provider and run `fourline run dates` again. The CLI will wait for a valid result. No writer fallback or automatic approval is available.
+- Manual and custom command adapters do not establish model identity. They remain available for ordinary workflows and for planning roles.
+
+### Two models on one API
+
+For a single direct API, choose two distinct model IDs available to your account. Set `OPENAI_API_KEY` and `OPENAI_MODEL` for the writer, then supply the reviewer model. The same pattern works with `anthropic` and its environment variables.
+
+```sh
+fourline new dates "Reject invalid date ranges and add tests" --provider openai --review-model YOUR_SECOND_MODEL_ID
+```
+
+The `--review-model` option enables independent review. In project settings, set both `independentReview: true` and `reviewModel` to use this option. All review roles must use direct APIs. Fourline checks the model IDs returned by the APIs and rejects missing IDs or a reviewer resolving to a writer’s model. It records provider, model when available, tree, round and verdict in the private job history. A new repair round needs a fresh review.
 
 ## Custom commands and local models
 
