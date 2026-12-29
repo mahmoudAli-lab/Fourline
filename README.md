@@ -1,3 +1,5 @@
+![Fourline — AI software factory](assets/fourline-banner.webp)
+
 # Fourline
 
 **Turn one task into a tested Git branch with a reviewable history.**
