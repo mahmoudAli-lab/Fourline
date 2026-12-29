@@ -7,7 +7,8 @@ import { clean, json, message, read, root } from "./core.js";
 import { board, brief, hint } from "./dashboard.js";
 import { demo } from "./demo.js";
 import { create, operate, switchProvider } from "./engine.js";
-import { publish, sync } from "./github.js";
+import { issueWarning } from "./issues.js";
+import { publish, refresh, sync } from "./github.js";
 import { member, providers, requireThat, roles, type Job } from "./model.js";
 import { jobId, profiles, Project } from "./project.js";
 
@@ -20,17 +21,18 @@ const commands: Record<string, [string, number, number, string]> = {
     "profile provider skills",
   ],
   doctor: ["  Check configuration and executables", 0, 0, ""],
+  refresh: ["ID  Start a fresh revision of a changed GitHub issue", 1, 1, ""],
   new: [
-    "ID (TASK | --file PATH) [--include PATH ...] [--provider NAME] [--reviewer NAME]",
+    "ID (TASK | --file PATH) [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID]",
     1,
     2,
-    "file include provider reviewer",
+    "file include provider reviewer independent-review review-model",
   ],
   sync: [
-    "[--issue NUMBER | --label NAME] [--limit N] [--include PATH ...] [--provider NAME] [--reviewer NAME]",
+    "[--issue NUMBER | --label NAME] [--limit N] [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID]",
     0,
     0,
-    "issue label limit include provider reviewer",
+    "issue label limit include provider reviewer independent-review review-model",
   ],
   run: ["(ID ... | --all) [--jobs 1..8]  Resume until a human decision", 0, Infinity, "all jobs"],
   respond: ["ID FILE  Supply the pending manual reply", 2, 2, ""],
@@ -66,6 +68,18 @@ function describe(project: Project, j: Job) {
     out = (s: string) => console.log(clean(s));
   out("\n" + j.id + "  [" + j.stage + "]  round " + j.round + "  " + j.branch);
   out("Worktree   " + j.worktree + "\nArtifacts  " + folder);
+  if (j.config.independentReview)
+    out(
+      "Independent review required" +
+        (j.config.reviewModel ? " · " + j.config.reviewModel : " · separate model families"),
+    );
+  if (j.revises) out("Revises    " + j.revises + " (previous work preserved)");
+  const warning = issueWarning(project, j);
+  if (warning) {
+    out(warning);
+    out("Next       " + hint(j));
+    return;
+  }
   if (j.waiting)
     out("Send " + join(folder, "prompt.md") + " to your assistant. Save only its answer as reply.txt.");
   if (j.lastLog) out("Check log  " + j.lastLog);
@@ -90,7 +104,7 @@ function describe(project: Project, j: Job) {
   if (j.stage === "committed") out("Commit     " + j.commit!.slice(0, 12) + " (local only)");
   out("Next       " + hint(j));
 }
-const failed = (job: Job) => ["blocked", "declined"].includes(job.stage);
+const failed = (job: Job) => !!job.issueState || ["blocked", "declined"].includes(job.stage);
 async function runMany(project: Project, names: string[], all: boolean, jobs: number) {
   requireThat(
     all !== Boolean(names.length) && Number.isInteger(jobs) && jobs >= 1 && jobs <= 8,
@@ -150,6 +164,8 @@ async function main() {
       provider: str,
       skills: flag,
       reviewer: str,
+      "independent-review": flag,
+      "review-model": str,
       include: { ...str, multiple: true },
       file: str,
       issue: str,
@@ -206,7 +222,13 @@ async function main() {
   }
   const p = new Project(v.project ?? process.cwd()),
     [id, value] = args;
-  const options = { provider: v.provider, reviewer: v.reviewer, include: v.include };
+  const options = {
+    provider: v.provider,
+    reviewer: v.reviewer,
+    include: v.include,
+    independentReview: v["independent-review"],
+    reviewModel: v["review-model"],
+  };
   let job: Job;
   switch (cmd) {
     case "init":
@@ -222,6 +244,9 @@ async function main() {
       );
       describe(p, await create(p, id, v.file === undefined ? value : read(v.file), options));
       return 0;
+    case "refresh":
+      describe(p, await refresh(p, id));
+      return 0;
     case "sync": {
       requireThat(!v.issue || !v.label, "Choose either --issue or --label.");
       const jobs = await sync(p, {
@@ -232,7 +257,7 @@ async function main() {
       });
       if (!jobs.length) console.log("No matching issues.");
       for (const j of jobs) describe(p, j);
-      return 0;
+      return Number(jobs.some((j) => j.issueState));
     }
     case "run":
       return runMany(p, args, !!v.all, Number(v.jobs ?? 1));
@@ -248,7 +273,12 @@ async function main() {
         for (const j of jobs)
           console.log(
             j.id.padEnd(20),
-            (j.waiting ? "reply-" + j.waiting : j.stage).padEnd(20),
+            (j.issueState
+              ? "issue-" + j.issueState
+              : j.waiting
+                ? "reply-" + j.waiting
+                : j.stage
+            ).padEnd(20),
             clean(j.request.split("\n")[0].slice(0, 72)),
           );
       return 0;

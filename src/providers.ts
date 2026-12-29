@@ -13,9 +13,7 @@ import {
   type Role,
 } from "./model.js";
 
-export const writers = ["backend", "frontend", "tests", "repair"] as const;
-export const providerFor = (job: Job, role: Role) =>
-  job.config.roleProviders[role] ?? job.config.provider;
+import { providerFor, writers } from "./review.js";
 export interface Reply {
   raw: string;
   usage?: Partial<LogEvent>;
@@ -49,7 +47,13 @@ export function prompt(job: Job, role: Role) {
       .filter((n) => allowed(n))
       .slice(0, 240),
     selected_current_sources: selected,
-    prior_work: Object.fromEntries(Object.entries(job.outputs).filter(([r]) => !member(reviewers, r))),
+    prior_work: Object.fromEntries(
+      Object.entries(job.outputs).filter(
+        ([r]) =>
+          !member(reviewers, r) &&
+          !(cfg.independentReview && member(reviewers, role) && member(writers, r)),
+      ),
+    ),
     staged_diff: job.touched?.length ? patch(job) : "",
     last_checks: job.checkSummary,
     issues_to_resolve: role === "repair" ? job.findings : [],
@@ -152,10 +156,11 @@ export async function apiRequest(
   provider: "openai" | "anthropic",
   message: string,
   timeout: number,
+  reviewModel?: string,
 ): Promise<Reply> {
   const prefix = provider.toUpperCase(),
     key = process.env[prefix + "_API_KEY"],
-    model = process.env[prefix + "_MODEL"];
+    model = reviewModel ?? process.env[prefix + "_MODEL"];
   requireThat(key && model, "Set " + prefix + "_API_KEY and " + prefix + "_MODEL in your environment.");
   const openai = provider === "openai";
   const url = openai ? "https://api.openai.com/v1/responses" : "https://api.anthropic.com/v1/messages";
@@ -193,6 +198,7 @@ export async function apiRequest(
     .map((p) => p.text);
   requireThat(text.length, "No response text from " + provider + ".");
   const usage: Partial<LogEvent> = {};
+  if (typeof result.model === "string") usage.model = result.model;
   if (isObject(result.usage))
     for (const k of ["input_tokens", "output_tokens"] as const) {
       if (typeof result.usage[k] === "number") usage[k] = result.usage[k];
@@ -202,7 +208,13 @@ export async function apiRequest(
 export const invoke: Invoke = async (job, role, message) => {
   const p = providerFor(job, role),
     cfg = job.config;
-  if (p === "openai" || p === "anthropic") return apiRequest(p, message, cfg.timeoutSeconds);
+  if (p === "openai" || p === "anthropic")
+    return apiRequest(
+      p,
+      message,
+      cfg.timeoutSeconds,
+      member(reviewers, role) ? cfg.reviewModel : undefined,
+    );
   const { stdout } = execute(invocation(p, cfg), job.worktree, {
     input: message,
     timeout: cfg.timeoutSeconds,

@@ -7,6 +7,7 @@ import {
   requireThat,
   reviewers,
   roles,
+  type Config,
   type Job,
   type LogEvent,
   type Options,
@@ -15,8 +16,16 @@ import {
   type Role,
 } from "./model.js";
 import { jobId, Project, validate } from "./project.js";
-import { invoke, parse, prompt, providerFor, writers, type Invoke } from "./providers.js";
+import { invoke, parse, prompt, type Invoke } from "./providers.js";
+import {
+  checkIdentity,
+  checkRequestedModels,
+  checkReviewEvidence,
+  providerFor,
+  writers,
+} from "./review.js";
 import { addTree, apply, changed, matches, patch, safePath, source, verify } from "./workspace.js";
+import { assertCurrent } from "./issues.js";
 import { report, runChecks } from "./checks.js";
 
 export function event(job: Job, action: string, details: Partial<LogEvent> = {}) {
@@ -27,10 +36,12 @@ export async function create(
   id: string,
   task: string,
   opts: Options = {},
+  previousConfig?: Config,
 ): Promise<Job> {
   jobId(id);
   requireThat(task.trim() && task.length <= 16000, "Supply a nonempty task up to 16,000 characters.");
-  const config = project.snapshot(opts.provider, opts.reviewer);
+  const config = previousConfig ?? project.snapshot(opts);
+  checkRequestedModels(config);
   return locked(project.lock(id), () => {
     const folder = project.files(id);
     requireThat(!stat(folder), "Job " + id + " exists. Choose another ID or resume it.");
@@ -43,7 +54,7 @@ export async function create(
     const job: Job = {
       version: 1,
       id,
-      request: task.trim(),
+      request: opts.issue ? task : task.trim(),
       include,
       base,
       baseBranch: git(project.root, "branch", "--show-current"),
@@ -56,6 +67,8 @@ export async function create(
       updated: now(),
       config,
       issue: opts.issue,
+      issueDigest: opts.issueDigest,
+      revises: opts.revises,
       origin: opts.origin,
       outputs: {},
       history: [],
@@ -76,7 +89,7 @@ export async function create(
       git(project.root, "branch", "-D", job.branch);
       throw e;
     }
-    event(job, "created", { revision: base });
+    event(job, "created", { revision: base, issueDigest: job.issueDigest, target: job.revises });
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     atomic(join(folder, "request.md"), job.request + "\n");
     project.save(job);
@@ -153,11 +166,19 @@ async function runRole(project: Project, job: Job, role: Role, response?: string
     if (fixture) provider = "demo";
   }
   verify(job);
+  checkIdentity(job, role, provider, usage.model);
   const { edits, ...doc } = parse(role, raw);
+  const round = job.round;
   advance(project, job, role, doc, edits);
   delete job.waiting;
   job.outputs[role] = doc;
-  event(job, role, { ...usage, provider });
+  event(job, role, {
+    ...usage,
+    provider,
+    tree: job.tree,
+    round,
+    passed: doc.verdict === undefined ? undefined : doc.verdict === "pass",
+  });
   atomic(
     join(folder, String(job.history.length).padStart(3, "0") + "-" + role + ".md"),
     doc.summary + "\n",
@@ -168,7 +189,11 @@ async function runRole(project: Project, job: Job, role: Role, response?: string
 }
 function gate(project: Project, job: Job) {
   job.findings = runChecks(project, job);
-  event(job, "checks", { passed: !job.findings.length, tree: job.tree, commands: job.checkSummary });
+  event(job, "checks", {
+    passed: !job.findings.length,
+    tree: job.tree,
+    commands: job.checkSummary,
+  });
   if (job.findings.length) failRound(job);
   else {
     const intake = job.outputs.intake!,
@@ -206,6 +231,7 @@ function approve(project: Project, job: Job, step: string) {
         job.reviewers.every((r) => job.outputs[r]?.verdict === "pass"),
       "Current changes require checks and passing reviews.",
     );
+    checkReviewEvidence(job);
     git(root, "commit", "-m", "Implement reviewed task " + job.id);
     job.commit = git(root, "rev-parse", "HEAD");
     job.stage = "committed";
@@ -214,7 +240,7 @@ function approve(project: Project, job: Job, step: string) {
       job.findings = ["A commit hook changed the approved tree. Inspect the local commit."];
     }
   }
-  event(job, "approved-" + step, { tree: job.tree });
+  event(job, "approved-" + step, { tree: job.tree, issueDigest: job.issueDigest });
   project.save(job);
 }
 function feedback(project: Project, job: Job, note: string) {
@@ -245,6 +271,8 @@ export function operate(
 ) {
   return locked(project.lock(id), async () => {
     const job = project.read(id);
+    assertCurrent(project, job);
+    checkRequestedModels(job.config);
     if (opts.step !== undefined) approve(project, job, opts.step);
     else if (opts.note !== undefined) feedback(project, job, opts.note);
     else if (opts.recheck) {
@@ -272,13 +300,15 @@ export function operate(
 export function switchProvider(project: Project, id: string, provider: Provider, role?: Role) {
   return locked(project.lock(id), () => {
     const job = project.read(id);
+    requireThat(job.stage !== "superseded", "This job was replaced by " + job.replacedBy + ".");
     requireThat(!job.commit, "This job is already committed.");
     if (role) job.config.roleProviders[role] = provider;
     else {
       job.config.provider = provider;
       job.config.roleProviders = {};
     }
-    validate(job.config);
+    validate(job.config, job.history);
+    checkRequestedModels(job.config);
     if (!role || job.waiting === role) delete job.waiting;
     event(job, "provider-changed", { target: role ?? "all", selected: provider });
     project.save(job);
