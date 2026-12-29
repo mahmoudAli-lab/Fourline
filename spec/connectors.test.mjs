@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { realpathSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import test from "node:test";
 import { intake, pass, read, repo, write } from "./support.mjs";
@@ -174,8 +174,11 @@ test("only a reviewed local commit can be sent to a draft PR, once, without forc
   assert.equal(creates.length, 1);
   const args = creates[0].args;
   assert.ok(args.includes("--draft"));
-  assert.equal(
-    realpathSync(args[args.indexOf("--body-file") + 1]),
-    realpathSync(p.file("pull-request.md")),
-  );
+  const bodyFlag = args.indexOf("--body-file");
+  assert.ok(bodyFlag >= 0);
+  // Git can expand the Windows short name of TEMP. Compare the file on disk.
+  const actual = statSync(args[bodyFlag + 1], { bigint: true });
+  const expected = statSync(p.file("pull-request.md"), { bigint: true });
+  assert.equal(actual.dev, expected.dev);
+  assert.equal(actual.ino, expected.ino);
 });
