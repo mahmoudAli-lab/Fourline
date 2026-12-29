@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const cli = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
@@ -30,6 +30,27 @@ export const read = (path) => readFileSync(path, "utf8");
 export const json = (path) => JSON.parse(read(path));
 export const write = (path, value) =>
   writeFileSync(path, typeof value === "string" ? value : JSON.stringify(value));
+
+export function offline(p, data) {
+  // Ensure even hosts with the real provider CLIs installed use the test doubles.
+  for (const name of ["gh", "claude", "codex"]) {
+    write(join(p.space, name + (process.platform === "win32" ? ".exe" : "")), "");
+  }
+  const fixture = new URL("./fixtures/offline.mjs", import.meta.url);
+  Object.assign(p.env, {
+    PATH: p.space + delimiter + p.env.PATH,
+    NODE_OPTIONS: "--import=" + fixture.href,
+    FIXTURE_TRACE: join(p.space, "calls.jsonl"),
+    FIXTURE_DATA: join(p.space, "fixture.json"),
+  });
+  write(p.env.FIXTURE_TRACE, "");
+  write(p.env.FIXTURE_DATA, data);
+  return () =>
+    read(p.env.FIXTURE_TRACE)
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+}
 
 export function sandbox(t) {
   const space = realpathSync(mkdtempSync(join(tmpdir(), "fourline-")));
