@@ -1,0 +1,23 @@
+{
+  "name": "@mahmoudali-lab/fourline",
+  "version": "0.4.0",
+  "description": "Take a software change through four human decisions in an isolated Git worktree.",
+  "repository": "github:mahmoudAli-lab/Fourline",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.14.0" },
+  "bin": { "fourline": "./dist/cli.js" },
+  "files": ["dist/*.js", "assets", "skills", "docs", "examples", ".claude-plugin", "SECURITY.md"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepare": "npm run build",
+    "test": "npm run build && node --test --test-concurrency=2 \"spec/*.test.mjs\"",
+    "test:browser": "node spec/browser.mjs",
+    "demo": "node dist/cli.js demo",
+    "board": "node dist/cli.js board --sample --open"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.11",
+    "typescript": "5.9.3"
+  }
+}
