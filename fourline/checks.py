@@ -53,6 +53,9 @@ def report(job):
     for role in ("backend", "frontend", "tests", "repair"):
         if role in docs:
             lines.extend([f"**{role.title()}**", "", docs[role]["summary"], ""])
+    comparison = docs.get("review", {}).get("planChanges")
+    if comparison:
+        lines.extend(["## Changes from the approved plan", "", comparison, ""])
     lines.extend(["## Files", "", *[f"- `{name}`" for name in files], "", "## Checks", ""])
     for item in job["checkSummary"]:
         lines.append(f"- Passed {item['argv']!r} ({item['seconds']}s)")
