@@ -23,6 +23,8 @@ Run commands inside the application checkout. Use `fourline -C /path/to/repo COM
 | `fourline show ID` | Show the pending decision and where to find artifacts. |
 | `fourline status --json` | Print a summary suitable for automation. Omit `--json` for a compact table. |
 | `fourline board --open` | Generate a local dashboard and open it. Use `--output report.html` to create a new export. |
+| `fourline board --sample --open` | Preview six fictional jobs without a repository or credentials. |
+| `fourline board --details --open` | Write a separate private dashboard with story, plan, implementation and review notes from all jobs. |
 | `fourline pr ID` | Push the reviewed commit to the GitHub origin and open a draft PR. |
 
 Job IDs use lowercase letters, digits and hyphens, up to 48 characters, starting with a letter or digit. Choose a new ID for a different source revision. An exit code of zero can mean a job is paused for input. Inspect its actual status before continuing an automated workflow.
@@ -64,7 +66,7 @@ The adapter supports a single matching fetch and push URL on `github.com` using 
 - `shareFailureOutput` defaults to false. The repair role receives failed command arguments and exit codes. A private local log contains recent stdout and stderr. Enable the flag only if you can share up to 3,500 characters of failed command output with the repair provider.
 - One role can propose up to 60 literal replacements across 24 files. Each resulting file must fit within 256,000 UTF-8 bytes. Total job diff is capped at 96,000 characters. These limits favor small tasks.
 - Selected context is limited to 120,000 source characters and 16,000 characters of project rules. Prompts include up to 240 repo paths, role outputs and the current diff. Individual models may have smaller context limits. Split large tasks.
-- The dashboard shows available durations and operator history. Some adapters additionally return tokens or cost. It is a point-in-time report and omits patch contents, raw responses and command logs.
+- The dashboard shows available durations and operator history. Some adapters additionally return tokens or cost. The default snapshot omits patch contents, raw responses and command logs. Private notes can contain sensitive model output.
 
 ## Recovery
 
