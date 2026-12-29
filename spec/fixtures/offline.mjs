@@ -7,6 +7,8 @@ import { basename } from "node:path";
 
 const trace = (record) => appendFileSync(process.env.FIXTURE_TRACE, JSON.stringify(record) + "\n");
 const data = JSON.parse(readFileSync(process.env.FIXTURE_DATA, "utf8"));
+let issueReads = 0;
+const roleOf = (prompt) => prompt.match(/Fourline role: (\w+)/)?.[1];
 const spawnSync = childProcess.spawnSync;
 const result = (stdout) => ({ stdout, stderr: "", status: 0, signal: null });
 
@@ -25,9 +27,17 @@ childProcess.spawnSync = (file, args, options) => {
   if (cmd === "gh") {
     const key = args.slice(0, 2).join(" ");
     if (key === "issue list") return result(JSON.stringify([data.issue]));
-    if (key === "issue view") return result(JSON.stringify(data.issue));
+    if (key === "issue view") {
+      if (data.ghError) return { stdout: "", stderr: "Issue unavailable", status: 1, signal: null };
+      return result(JSON.stringify(data.issues?.[issueReads++] ?? data.issue));
+    }
     if (key === "pr list") return result(JSON.stringify(data.existing ?? []));
     if (key === "pr create") return result(data.url);
+  }
+  if (data.replies && (cmd === "claude" || cmd === "codex")) {
+    const value = data.replies[roleOf(input)];
+    const raw = typeof value === "string" ? value : JSON.stringify(value);
+    return result(cmd === "claude" ? JSON.stringify({ result: raw }) : raw);
   }
   if (cmd === "claude") return result(JSON.stringify(data.claude));
   if (cmd === "codex") return result(JSON.stringify(data.codex));
@@ -44,5 +54,21 @@ globalThis.fetch = async (url, options) => {
     headers: Object.fromEntries(new Headers(options.headers)),
     body: JSON.parse(options.body),
   });
+  if (data.replies) {
+    const body = JSON.parse(options.body),
+      role = roleOf(body.input ?? body.messages[0].content);
+    const value = data.replies[role];
+    const text = typeof value === "string" ? value : JSON.stringify(value);
+    const model = data.models?.[role] ?? body.model;
+    return Response.json(
+      body.input
+        ? {
+            model,
+            status: "completed",
+            output: [{ type: "message", content: [{ type: "output_text", text }] }],
+          }
+        : { model, stop_reason: "end_turn", content: [{ type: "text", text }] },
+    );
+  }
   return Response.json(data.response, { status: data.httpStatus ?? 200 });
 };
