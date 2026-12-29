@@ -1,6 +1,6 @@
 {
   "name": "fourline",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A guided software factory with twelve portable skills and an optional local runner.",
   "author": { "name": "Fourline contributors" },
   "repository": "https://github.com/mahmoudAli-lab/Fourline",

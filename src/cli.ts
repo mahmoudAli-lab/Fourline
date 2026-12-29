@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+import { spawn } from "node:child_process";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { clean, json, message, read, root } from "./core.js";
+import { board, brief, hint } from "./dashboard.js";
+import { demo } from "./demo.js";
+import { create, operate, switchProvider } from "./engine.js";
+import { publish, sync } from "./github.js";
+import { member, providers, requireThat, roles, type Job } from "./model.js";
+import { jobId, profiles, Project } from "./project.js";
+
+const commands: Record<string, [string, number, number, string]> = {
+  demo: ["[--dir PATH]  Run an offline exercise with a real failing test", 0, 0, "dir"],
+  init: [
+    "[--profile NAME] [--provider NAME] [--skills]  Set up your project",
+    0,
+    0,
+    "profile provider skills",
+  ],
+  doctor: ["  Check configuration and executables", 0, 0, ""],
+  new: [
+    "ID (TASK | --file PATH) [--include PATH ...] [--provider NAME] [--reviewer NAME]",
+    1,
+    2,
+    "file include provider reviewer",
+  ],
+  sync: [
+    "[--issue NUMBER | --label NAME] [--limit N] [--include PATH ...] [--provider NAME] [--reviewer NAME]",
+    0,
+    0,
+    "issue label limit include provider reviewer",
+  ],
+  run: ["(ID ... | --all) [--jobs 1..8]  Resume until a human decision", 0, Infinity, "all jobs"],
+  respond: ["ID FILE  Supply the pending manual reply", 2, 2, ""],
+  use: ["ID PROVIDER [--role ROLE]  Route pending work", 2, 2, "role"],
+  approve: ["ID (story | plan | checks | commit)  Approve and resume", 2, 2, ""],
+  feedback: ["ID NOTE  Clarify or request a revision", 2, 2, ""],
+  recheck: ["ID  Request another check after fixing the environment", 1, 1, ""],
+  show: ["ID  Show the decision and artifact paths", 1, 1, ""],
+  status: ["[--json]  List local jobs", 0, 0, "json"],
+  board: [
+    "[--output FILE.html] [--open] [--sample | --details]  Create an offline dashboard",
+    0,
+    0,
+    "output open sample details",
+  ],
+  pr: ["ID  Push a reviewed commit and open a GitHub draft PR", 1, 1, ""],
+};
+function help(name?: string) {
+  console.log("Fourline • from a task to a tested Git branch\nUsage: fourline [-C PATH] COMMAND\n");
+  for (const [cmd, [usage]] of Object.entries(commands))
+    if (!name || name === cmd) console.log("  " + cmd.padEnd(10) + usage);
+  console.log(
+    "\nProviders: " +
+      providers.join(", ") +
+      "\nProfiles: " +
+      profiles.join(", ") +
+      "\nRoles: " +
+      roles.join(", "),
+  );
+}
+function describe(project: Project, j: Job) {
+  const folder = project.files(j.id),
+    out = (s: string) => console.log(clean(s));
+  out("\n" + j.id + "  [" + j.stage + "]  round " + j.round + "  " + j.branch);
+  out("Worktree   " + j.worktree + "\nArtifacts  " + folder);
+  if (j.waiting)
+    out("Send " + join(folder, "prompt.md") + " to your assistant. Save only its answer as reply.txt.");
+  if (j.lastLog) out("Check log  " + j.lastLog);
+  if (j.findings.length) out(j.findings.join("\n"));
+  if (["approve-story", "approve-plan", "needs-info", "declined"].includes(j.stage)) {
+    const intake = j.outputs.intake!;
+    out(intake.area + " • " + intake.risk + " risk\n" + intake.summary);
+    if (j.stage === "approve-story" || j.stage === "approve-plan")
+      out((j.stage === "approve-story" ? j.outputs.story : j.outputs.plan)!.summary);
+  }
+  if (j.stage === "approve-checks") {
+    out("Inspect " + join(folder, "changes.patch") + " before running these commands:");
+    for (const args of j.config.checks) out("  " + JSON.stringify(args));
+    out("Approval executes project code locally. Only approve trusted changes.");
+  }
+  if (["approve-commit", "committed", "published"].includes(j.stage))
+    out(
+      "Review     " + join(folder, "pull-request.md") + "\nDiff       " + join(folder, "changes.patch"),
+    );
+  if (j.stage === "approve-commit")
+    out("Approving creates a local Git commit. Publishing is a separate action.");
+  if (j.stage === "committed") out("Commit     " + j.commit!.slice(0, 12) + " (local only)");
+  out("Next       " + hint(j));
+}
+const failed = (job: Job) => ["blocked", "declined"].includes(job.stage);
+async function runMany(project: Project, names: string[], all: boolean, jobs: number) {
+  requireThat(
+    all !== Boolean(names.length) && Number.isInteger(jobs) && jobs >= 1 && jobs <= 8,
+    "Use run ID [ID ...] or run --all, with --jobs between 1 and 8.",
+  );
+  const queue = all
+    ? project
+        .list()
+        .filter((j) => member(roles, j.stage) || j.stage === "checks")
+        .map((j) => j.id)
+    : [...new Set(names.map(jobId))];
+  if (!queue.length) console.log("No runnable jobs. See fourline status.");
+  let status = 0;
+  // Each worker is a separate process, including any blocking Git and project commands.
+  async function worker() {
+    while (queue.length) {
+      const id = queue.shift()!;
+      try {
+        if (jobs === 1) {
+          const job = await operate(project, id);
+          describe(project, job);
+          if (failed(job)) status = 1;
+        } else {
+          const ok = await new Promise<boolean>((resolve, reject) => {
+            const child = spawn(
+              process.execPath,
+              [fileURLToPath(import.meta.url), "-C", project.root, "run", id],
+              { stdio: "inherit" },
+            );
+            child.on("error", reject);
+            child.on("close", (code) => resolve(code === 0));
+          });
+          if (!ok) status = 1;
+        }
+      } catch (e) {
+        console.error(id + ": " + message(e));
+        status = 1;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, worker));
+  return status;
+}
+async function main() {
+  const str = { type: "string" } as const,
+    flag = { type: "boolean" } as const;
+  const {
+    values: v,
+    positionals: [cmd, ...args],
+  } = parseArgs({
+    options: {
+      project: { ...str, short: "C" },
+      help: { ...flag, short: "h" },
+      version: { ...flag, short: "V" },
+      dir: str,
+      profile: str,
+      provider: str,
+      skills: flag,
+      reviewer: str,
+      include: { ...str, multiple: true },
+      file: str,
+      issue: str,
+      label: str,
+      limit: str,
+      all: flag,
+      jobs: str,
+      role: str,
+      json: flag,
+      output: str,
+      open: flag,
+      sample: flag,
+      details: flag,
+    },
+    allowPositionals: true,
+    strict: true,
+  });
+  if (v.version) {
+    console.log(JSON.parse(read(join(root, "package.json"))).version);
+    return 0;
+  }
+  if (!cmd || v.help) {
+    help(cmd);
+    return 0;
+  }
+  requireThat(Object.hasOwn(commands, cmd), "Unknown command " + cmd + ". Run fourline --help.");
+  const [usage, min, max, keys] = commands[cmd];
+  requireThat(
+    args.length >= min &&
+      args.length <= max &&
+      Object.keys(v).every((k) => k === "project" || keys.split(" ").includes(k)),
+    "Usage: fourline " + cmd + " " + usage,
+  );
+  requireThat(v.provider === undefined || member(providers, v.provider), "Invalid provider.");
+  requireThat(v.reviewer === undefined || member(providers, v.reviewer), "Invalid reviewer.");
+  requireThat(v.role === undefined || member(roles, v.role), "Invalid role.");
+  if (cmd === "demo") {
+    const { project, job } = await demo(v.dir);
+    describe(project, job);
+    console.log("Demo repo ", project.root, "\nDashboard ", board(project));
+    return 0;
+  }
+  if (cmd === "board") {
+    requireThat(!v.sample || !v.details, "Choose either --sample or --details.");
+    console.log(
+      board(
+        v.sample ? undefined : new Project(v.project ?? process.cwd()),
+        v.output,
+        v.details,
+        v.open,
+      ),
+    );
+    return 0;
+  }
+  const p = new Project(v.project ?? process.cwd()),
+    [id, value] = args;
+  const options = { provider: v.provider, reviewer: v.reviewer, include: v.include };
+  let job: Job;
+  switch (cmd) {
+    case "init":
+      p.init(v.profile, v.provider, v.skills);
+      return 0;
+    case "doctor":
+      p.doctor();
+      return 0;
+    case "new":
+      requireThat(
+        (v.file === undefined) !== (value === undefined),
+        "Supply either a task or --file PATH.",
+      );
+      describe(p, await create(p, id, v.file === undefined ? value : read(v.file), options));
+      return 0;
+    case "sync": {
+      requireThat(!v.issue || !v.label, "Choose either --issue or --label.");
+      const jobs = await sync(p, {
+        ...options,
+        issue: v.issue === undefined ? undefined : Number(v.issue),
+        label: v.label,
+        limit: Number(v.limit ?? 10),
+      });
+      if (!jobs.length) console.log("No matching issues.");
+      for (const j of jobs) describe(p, j);
+      return 0;
+    }
+    case "run":
+      return runMany(p, args, !!v.all, Number(v.jobs ?? 1));
+    case "use":
+      requireThat(member(providers, value), "Invalid provider.");
+      describe(p, await switchProvider(p, id, value, v.role));
+      return 0;
+    case "status": {
+      const jobs = p.list();
+      if (v.json) process.stdout.write(json(jobs.map((j) => brief(j))));
+      else if (!jobs.length) console.log("No jobs yet. Use fourline new or fourline sync.");
+      else
+        for (const j of jobs)
+          console.log(
+            j.id.padEnd(20),
+            (j.waiting ? "reply-" + j.waiting : j.stage).padEnd(20),
+            clean(j.request.split("\n")[0].slice(0, 72)),
+          );
+      return 0;
+    }
+    case "pr":
+      console.log(clean(await publish(p, id)));
+      return 0;
+    case "show":
+      describe(p, p.read(id));
+      return 0;
+    case "approve":
+      job = await operate(p, id, { step: value });
+      break;
+    case "respond":
+      job = await operate(p, id, { response: read(value) });
+      break;
+    case "feedback":
+      job = await operate(p, id, { note: value });
+      break;
+    case "recheck":
+      job = await operate(p, id, { recheck: true });
+      break;
+    default:
+      throw new Error("Unknown command.");
+  }
+  describe(p, job);
+  return Number(failed(job));
+}
+
+try {
+  process.exitCode = await main();
+} catch (e) {
+  console.error("Fourline: " + message(e));
+  process.exitCode = 1;
+}

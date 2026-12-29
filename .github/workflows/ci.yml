@@ -1,45 +1,79 @@
 name: Test Fourline
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      apple_silicon:
+        description: Run the macOS checks on Apple Silicon
+        type: boolean
+        default: false
 permissions:
   contents: read
+
 jobs:
   skills:
-    name: Guided mode without Python
+    name: Guided skills and Claude Code / Codex installation
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: node --test tests/skills.test.mjs
-      - name: Check Claude Code and Codex installation in a temporary project
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install into an empty project without building the CLI
         env:
           DISABLE_TELEMETRY: "1"
         run: |
           project="$(mktemp -d)"
           cd "$project"
           npx --yes skills@1.13.0 add "$GITHUB_WORKSPACE" --agent claude-code codex --skill '*' --copy --project -y
-          FOURLINE_INSTALL_TEST="$project" node --test "$GITHUB_WORKSPACE/tests/skills.test.mjs"
-  test:
+          FOURLINE_INSTALL_TEST="$project" node --test "$GITHUB_WORKSPACE/spec/skills.test.mjs"
+
+  runner:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ['3.10', '3.13']
+        include:
+          - {os: ubuntu-latest, node: '22.14.0'}
+          - {os: ubuntu-latest, node: '24'}
+          - {os: windows-latest, node: '24'}
+          # Keep Apple Silicon available for manual runs during hosted Arm64 queue delays.
+          - os: ${{ inputs.apple_silicon && 'macos-latest' || 'macos-26-intel' }}
+            node: '24'
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-node@v7
         with:
-          python-version: ${{ matrix.python }}
-      - run: python -m unittest discover -v
-      - run: python scripts/build.py
-      - run: python dist/fourline.pyz demo
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm test
+      - name: Exercise all four approvals and a failing check
+        run: npm run demo
+      - name: Verify the packaged CLI in a separate repository
+        shell: bash
+        run: |
+          archive="$(npm pack --silent)"
+          npm install --prefix "$RUNNER_TEMP/installed" --offline --ignore-scripts --no-audit --no-fund "./$archive"
+          cd "$RUNNER_TEMP"
+          cli="$PWD/installed/node_modules/.bin/fourline"
+          "$cli" --version
+          "$cli" demo
+          git init -q fourline-consumer
+          cd fourline-consumer
+          "$cli" init --profile node --skills
+          test -s .agents/skills/fourline/SKILL.md
+          test -s .claude/skills/fourline/SKILL.md
       - name: Check dashboard controls and responsive layout in Chrome
-        if: runner.os == 'Linux' && matrix.python == '3.13'
-        run: python -m tests.board_browser
+        if: runner.os == 'Linux' && matrix.node == '24'
+        run: npm run test:browser

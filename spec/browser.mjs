@@ -1,13 +1,11 @@
-"""Exercise the actual standalone HTML using Chrome on the Ubuntu CI runner."""
-from pathlib import Path
-import shutil
-import subprocess
-import tempfile
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { board } from "../dist/dashboard.js";
+import { which } from "../dist/core.js";
 
-from fourline import dashboard
-
-# Inject test assertions only into a disposable copy of the fictional snapshot.
-ASSERTIONS = """
+const assertions = `
 <script>
 window.addEventListener("load",()=>{
  const one=selector=>document.querySelector(selector);
@@ -43,26 +41,34 @@ window.addEventListener("load",()=>{
  document.documentElement.dataset.test="passed";
 });
 </script>
-"""
-
-
-def run():
-    chrome = shutil.which("google-chrome") or shutil.which("chromium")
-    if not chrome:
-        raise RuntimeError("The dashboard browser test needs Chrome or Chromium.")
-    with tempfile.TemporaryDirectory() as tmp:
-        path = dashboard.sample(output=Path(tmp) / "sample.html")
-        html = path.read_text(encoding="utf-8").replace("</body>", ASSERTIONS + "</body>")
-        path.write_text(html, encoding="utf-8")
-        for width in (1366, 768, 390):
-            args = [chrome, "--headless", "--disable-gpu", "--no-first-run",
-                    "--enable-logging=stderr", "--user-data-dir=" + str(Path(tmp) / str(width)),
-                    f"--window-size={width},950", "--dump-dom", path.as_uri()]
-            result = subprocess.run(args, timeout=40, capture_output=True, encoding="utf-8", errors="replace")
-            if result.returncode or 'data-test="passed"' not in result.stdout[:500]:
-                raise RuntimeError(f"Browser check failed at {width}px.\n{result.stderr[-3000:]}")
-            print(f"Dashboard interactions passed for requested width {width}px")
-
-
-if __name__ == "__main__":
-    run()
+`;
+const chrome =
+  process.env.CHROME_BIN || which("google-chrome", process.cwd()) || which("chromium", process.cwd());
+if (!chrome) throw Error("Set CHROME_BIN to a Chrome or Chromium executable.");
+const folder = mkdtempSync(join(tmpdir(), "fourline-browser-"));
+try {
+  const file = join(folder, "sample.html");
+  const url = board(undefined, file);
+  writeFileSync(file, readFileSync(file, "utf8").replace("</body>", assertions + "</body>"));
+  for (const width of [1366, 768, 390]) {
+    const result = spawnSync(
+      chrome,
+      [
+        "--headless",
+        "--disable-gpu",
+        "--no-first-run",
+        "--user-data-dir=" + join(folder, String(width)),
+        "--window-size=" + width + ",950",
+        "--dump-dom",
+        url,
+      ],
+      { encoding: "utf8", timeout: 45000, maxBuffer: 4 * 1024 * 1024 },
+    );
+    if (result.error) throw result.error;
+    if (result.status !== 0 || !result.stdout.slice(0, 500).includes('data-test="passed"'))
+      throw Error("Browser check failed at " + width + "px. " + result.stderr.slice(-2500));
+    console.log("Dashboard interactions passed for requested width " + width + "px");
+  }
+} finally {
+  rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+}

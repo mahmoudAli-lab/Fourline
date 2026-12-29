@@ -2,7 +2,7 @@
 
 Fourline offers two entry points. The default [guided workflow](skills.md) lives entirely in Markdown. The assistant uses its host tools and current conversation. Optional specialist guides can run independently. Pauses are behavioral instructions. No background process records state, verifies changes or launches other agents.
 
-The optional Python runner owns a separate workflow. Git supplies worktree isolation and content identities. The runner decides which transition is allowed. Each provider sees one role prompt and returns a proposal. Humans make the approval decisions.
+The optional TypeScript CLI owns a separate workflow. Git supplies worktree isolation and content identities. The runner decides which transition is allowed. Each provider sees one role prompt and returns a proposal. Humans make the approval decisions.
 
 ## Runner workflow from task to branch
 
@@ -55,12 +55,12 @@ The **four** operator decisions are story, plan, checks and commit. Issue import
 
 Run `fourline show ID` to see exact paths. Job JSON is the runner’s source of truth. Markdown files are exports, except that the operator may edit the final `pull-request.md` before publication. Review it for sensitive content and unintended mentions. Configuration and context are copied at creation. Use `fourline use` to change providers for an existing job.
 
-The runner writes state through temporary files and atomic replacement. An OS lock prevents two local runner processes from mutating a job together. Each checkpoint records the staged Git tree. Before advancing, the runner verifies the expected branch, commit and index, checks for unstaged edits and untracked visible files, and rejects drift. Checks run against the approved tree. Ignored build outputs and external resources are outside that comparison. A worktree and a state update are separate operations. An interruption between them can require manual recovery.
+The runner writes state through temporary files and atomic replacement. An exclusive lock file under `fourline/locks/` in the Git common directory prevents two local runner processes from mutating a job together. Each checkpoint records the staged Git tree. Before advancing, the runner verifies the expected branch, commit and index, checks for unstaged edits and untracked visible files, and rejects drift. Checks run against the approved tree. Ignored build outputs and external resources are outside that comparison. A worktree and a state update are separate operations. An interruption between them can require manual recovery.
 
 ## Design sources
 
 - [How to Build a Software Factory with Claude Code, Qudrat Ullah, freeCodeCamp](https://www.freecodecamp.org/news/how-to-build-software-factory-with-claude-code/) informed the project context, focused roles, story and technical plan, and human decisions. Fourline combines discovery and triage in intake and adds a pre-execution decision.
 - [Build a Better Software Factory with Claude Code, ZazenCodes](https://www.youtube.com/watch?v=RiaTyJ2POVo) informed issue intake, routing, retries, job isolation, persisted state and a dashboard. The video covers installation around 4:57, the first job around 7:26, parallel work around 14:30 and operating trade-offs around 27:54.
-- Fourline uses an original Python runner. It can start without GitHub, accept a manual response from any assistant and route roles between providers. It requires a final human decision, creates only draft PRs on request, and has no automatic merge or production deployment step.
+- Fourline uses a TypeScript CLI. It can start without GitHub, accept a manual response from any assistant and route roles between providers. It requires a final human decision, creates only draft PRs on request, and has no automatic merge or production deployment step.
 
 Further reading includes [Git worktrees](https://git-scm.com/docs/git-worktree), [Claude Code skills](https://code.claude.com/docs/en/skills) and [Codex skills](https://developers.openai.com/codex/skills/).

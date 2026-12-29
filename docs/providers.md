@@ -8,7 +8,7 @@ Fourline uses one text request per role. The default provider is `manual`, which
 2. Select the tracked files needed to solve the task. This example runs from the demo repository printed by `fourline demo`.
 
 ```sh
-fourline new threshold "Free shipping at or above 5000 cents. Add an exact boundary test." --provider manual --include shipping.py --include test_shipping.py
+fourline new threshold "Free shipping at or above 5000 cents. Add an exact boundary test." --provider manual --include shipping.mjs --include shipping.test.mjs
 fourline run threshold
 ```
 
@@ -30,7 +30,7 @@ The intake response could look like this.
   "decision": "accept",
   "risk": "medium",
   "area": "backend",
-  "summary": "shipping.py excludes the exact boundary. Add a regression test in test_shipping.py."
+  "summary": "shipping.mjs excludes the exact boundary. Add a regression test in shipping.test.mjs."
 }
 ```
 
@@ -74,7 +74,7 @@ These modes send the assembled prompt to the selected provider. They have no fil
 Inject credentials through your shell’s secret manager or CI secret store. Fourline does not read `.env` files. Never put tokens in the task, command arguments, code, Git or issue. A private application may require an approved enterprise gateway. You can use the command adapter for that.
 
 ```sh
-fourline new threshold "Include the exact shipping threshold and add a test" --provider openai --include shipping.py --include test_shipping.py
+fourline new threshold "Include the exact shipping threshold and add a test" --provider openai --include shipping.mjs --include shipping.test.mjs
 fourline run threshold
 ```
 
@@ -111,11 +111,11 @@ Set the default provider to `command`. Supply a trusted executable and its argum
 ```json
 {
   "provider": "command",
-  "command": ["{python}", "/absolute/path/to/Fourline/examples/command_adapter.py"]
+  "command": ["{node}", "/absolute/path/to/Fourline/examples/command_adapter.mjs"]
 }
 ```
 
-The [example adapter](../examples/command_adapter.py) sends requests to a running [Ollama generate endpoint](https://docs.ollama.com/api/generate) on loopback. Install a suitable model separately, set `OLLAMA_MODEL` to its installed name, and include relevant files. Choose a model with enough context and reliable JSON output. On Windows, use forward slashes in JSON paths such as `C:/Tools/Fourline/examples/command_adapter.py`.
+The `{node}` placeholder uses the same Node executable as Fourline. The [example adapter](../examples/command_adapter.mjs) sends requests to a running [Ollama generate endpoint](https://docs.ollama.com/api/generate) on loopback. Install a suitable model separately, set `OLLAMA_MODEL` to its installed name, and include relevant files. Choose a model with enough context and reliable JSON output. On Windows, use forward slashes in JSON paths such as `C:/Tools/Fourline/examples/command_adapter.mjs`.
 
 ## Response protocol
 
@@ -131,9 +131,9 @@ The [example adapter](../examples/command_adapter.py) sends requests to a runnin
   "summary": "Qualify the exact threshold for free standard shipping.",
   "edits": [
     {
-      "path": "shipping.py",
-      "before": "total_cents > 5000",
-      "after": "total_cents >= 5000"
+      "path": "shipping.mjs",
+      "before": "totalCents > 5000",
+      "after": "totalCents >= 5000"
     }
   ]
 }

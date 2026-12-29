@@ -2,13 +2,13 @@
 
 # Fourline
 
-**Guide a change from a brief to a reviewed commit in Claude Code, Codex or a chat assistant.** Start with one Markdown skill. Add the optional runner when you need job history, isolated Git branches and enforced approvals.
+**Guide a change from a brief to a reviewed commit in Claude Code, Codex or a chat assistant.** Start with one Markdown skill. Add the optional TypeScript CLI when you need job history, isolated Git branches and enforced approvals.
 
 [Start here](#start-with-one-skill) · [12 skills](docs/skills.md) · [Optional runner](docs/quickstart.md) · [Dashboard](#explore-the-dashboard) · [Security](SECURITY.md) · [MIT](LICENSE)
 
 ## Start with one skill
 
-**No Python required.** Pick one installation method. Use a project you trust. Your project still needs its usual tools to build and run tests.
+**No runner required.** Pick one installation method. Use a project you trust. Your project still needs its usual tools to build and run tests.
 
 ### Install in a project with the skills CLI
 
@@ -54,7 +54,7 @@ Expect three examples at 4,999, 5,000 and 5,001 cents. The assistant should wait
 
 | | Guided mode · default | Runner mode · optional |
 | --- | --- | --- |
-| Requirements | Assistant and project tools | Python 3.10+, Git 2.31+ and project tools |
+| Requirements | Assistant and project tools | Node.js 22.14+, Git 2.31+ and project tools |
 | State | Conversation and handoff | Saved jobs in the Git common directory |
 | Approvals | Assistant follows instructions | CLI validates transitions and the reviewed Git tree |
 | Changes | Current workspace or proposed patch in chat | Separate worktree per job |
@@ -65,10 +65,13 @@ Use guided mode for direct collaboration. Its pauses depend on the assistant and
 
 ## Explore the dashboard
 
-The optional runner includes an offline dashboard with a searchable queue, check history, review notes and light and dark themes. From the Fourline source folder, open six fictional jobs. No API key, account or running server is required. On Windows use `py -3` if needed. On macOS or Linux you can use `python3`.
+The optional runner includes an offline dashboard with a searchable queue, check history, review notes and light and dark themes. Use Node.js 22.14 or newer and Git 2.31 or newer to try six fictional jobs. No API key, account or running server is required.
 
 ```sh
-python -m fourline board --sample --open
+git clone https://github.com/mahmoudAli-lab/Fourline.git
+cd Fourline
+npm ci
+npm run board
 ```
 
 Choose **Needs input**, then select **Prevent duplicate orders on retry**. Open **Brief** to compare the plan with the reviewer’s findings. **Activity** shows the failed check and repair. **Files** lists the affected paths. Use the moon button to switch to dark mode.
@@ -82,22 +85,25 @@ The dashboard is a read-only HTML snapshot. Run the command again to refresh it.
 
 ## Try a real Git workflow offline
 
+From the same Fourline folder after `npm ci`, run the demo.
+
 ```sh
-python -m fourline demo
+npm run demo
 ```
 
 The demo creates a temporary Git repository. A test catches an incorrect shipping charge at the free-shipping threshold. A scripted repair updates the comparison, three tests pass, and a local branch records the result. The demo prints paths to the patch, check logs and HTML dashboard. The demo simulates model calls and approvals. Git and the tests run locally.
 
 ## Install the optional runner
 
-Install once in your preferred Python environment from the Fourline source folder.
+Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. From the Fourline checkout, install the compiler and build with `npm ci`. Then run the following commands.
 
 ```sh
-python -m pip install .
+npm pack
+npm install --global ./mahmoudali-lab-fourline-0.4.0.tgz --ignore-scripts
 fourline --version
 ```
 
-Alternatively run `python scripts/build.py` and carry `dist/fourline.pyz` to any machine with Python and Git. Use `python /path/to/fourline.pyz` wherever this guide says `fourline`. This option needs no package download.
+For a local installation without global changes, use `node /path/to/Fourline/dist/cli.js` in place of `fourline`. You can copy the generated npm archive to another machine and install it offline. [Setup and migration notes](docs/quickstart.md#3-choose-how-to-run-fourline) cover existing jobs and Windows.
 
 In the existing application repository, choose your provider and verify the checks. The following example assumes a .NET solution and an authenticated Codex CLI.
 
@@ -148,7 +154,7 @@ Approving advances the job to its next stop. A repair needs a fresh review of it
 | `codex` | Codex CLI with local authentication | Read-only CLI session in the job worktree |
 | `claude` | Claude Code with local authentication | Read, Glob and Grep tools |
 | `openai`, `anthropic` | Direct API calls | Included files and staged diff |
-| `command` | Your own CLI, gateway or [Ollama example](examples/command_adapter.py) | Trusted process running in the worktree |
+| `command` | Your own CLI, gateway or [Ollama example](examples/command_adapter.mjs) | Trusted process running in the worktree |
 
 You can build with Claude Code and review with Codex in one job.
 
@@ -164,20 +170,20 @@ fourline board --open
 ```text
 skills/               Guided workflow and eleven standalone specialists
 .claude-plugin/       Plugin manifest and marketplace catalog
-fourline/
-  cli.py              Command parser and operator prompts
-  project.py          Setup, configuration and saved jobs
-  engine.py           Decisions, retries and resumable workflow
-  providers.py        Shared prompt and response protocol
-  workspace.py        Worktrees, path policy and literal edits
-  checks.py           Checks, logs and PR summaries
-  github.py           Issue import and draft pull requests
-  dashboard.py        Private HTML snapshots
-  assets/roles/       Ten focused role prompts
+src/
+  cli.ts              Command parser and operator prompts
+  project.ts          Setup, configuration and saved jobs
+  engine.ts           Decisions, retries and resumable workflow
+  providers.ts        Shared prompt and response protocol
+  workspace.ts        Worktrees, path policy and literal edits
+  checks.ts           Checks, logs and PR summaries
+  github.ts           Issue import and draft pull requests
+  dashboard.ts        Private HTML snapshots
+assets/roles/         Ten focused role prompts
 examples/             .NET + React, FastAPI, Ollama and a sample brief
 docs/                 Setup, architecture, providers and recovery
-tests/                Offline tests with real temporary Git repositories
-scripts/build.py      Portable executable builder
+spec/                 Offline tests with real temporary Git repositories
+package.json          npm command, build and test scripts
 .github/              CI, issue and pull request templates
 ```
 

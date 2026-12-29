@@ -1,11 +1,7 @@
-__pycache__/
-*.py[cod]
-.venv/
-.pytest_cache/
-.ruff_cache/
-*.egg-info/
-build/
+node_modules/
 dist/
+*.tgz
 fourline-demo*/
 .env*
 .DS_Store
+coverage/
