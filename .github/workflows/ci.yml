@@ -5,6 +5,23 @@ on:
 permissions:
   contents: read
 jobs:
+  skills:
+    name: Guided mode without Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node --test tests/skills.test.mjs
+      - name: Check Claude Code and Codex installation in a temporary project
+        env:
+          DISABLE_TELEMETRY: "1"
+        run: |
+          project="$(mktemp -d)"
+          cd "$project"
+          npx --yes skills@1.13.0 add "$GITHUB_WORKSPACE" --agent claude-code codex --skill '*' --copy --project -y
+          FOURLINE_INSTALL_TEST="$project" node --test "$GITHUB_WORKSPACE/tests/skills.test.mjs"
   test:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -23,3 +40,6 @@ jobs:
       - run: python -m unittest discover -v
       - run: python scripts/build.py
       - run: python dist/fourline.pyz demo
+      - name: Check dashboard controls and responsive layout in Chrome
+        if: runner.os == 'Linux' && matrix.python == '3.13'
+        run: python -m tests.board_browser

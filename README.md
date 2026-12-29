@@ -2,25 +2,93 @@
 
 # Fourline
 
-**Turn one task into a tested Git branch with a reviewable history.**
+**Guide a change from a brief to a reviewed commit in Claude Code, Codex or a chat assistant.** Start with one Markdown skill. Add the optional runner when you need job history, isolated Git branches and enforced approvals.
 
-Fourline is an open-source command-line software factory. Bring a brief or a GitHub issue. Choose a provider for each role. Review the story and plan, inspect a proposed diff, run your project’s checks, and decide whether to create a commit and open a draft pull request.
+[Start here](#start-with-one-skill) · [12 skills](docs/skills.md) · [Optional runner](docs/quickstart.md) · [Dashboard](#explore-the-dashboard) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-Python 3.10+ · Git 2.31+ · MIT · No third-party runtime dependencies
+## Start with one skill
 
-## Try it in under a minute
+**No Python required.** Pick one installation method. Use a project you trust. Your project still needs its usual tools to build and run tests.
 
-From a source checkout, run the following commands. On Windows you can use `py -3` in place of `python`. On macOS or Linux you may need `python3`.
+### Install in a project with the skills CLI
+
+In your application's root, run the following command and choose the agents and skills you want. This installer uses Node.js.
+
+```sh
+npx skills@latest add mahmoudAli-lab/Fourline
+```
+
+Choose `fourline` for the complete guided workflow. Invoke `/fourline` in Claude Code or `$fourline` in Codex. For a local checkout, replace `mahmoudAli-lab/Fourline` with the absolute path to the Fourline folder.
+
+### Use the Claude Code plugin
+
+Run these commands in a terminal with Claude Code installed. The plugin includes all 12 skills.
+
+```sh
+claude plugin marketplace add mahmoudAli-lab/Fourline
+claude plugin install fourline@fourline-tools
+```
+
+Inside Claude Code you can also use `/plugin install fourline --marketplace mahmoudAli-lab/Fourline`. Plugin commands use a namespace, so start with `/fourline:fourline`.
+
+### Copy the folder or use chat
+
+Download the source. Copy [skills/fourline/](skills/fourline/) to `.claude/skills/fourline/` for Claude Code or `.agents/skills/fourline/` for Codex. Preserve the `SKILL.md` filename. This route needs no installer. In ChatGPT or another chat, attach [SKILL.md](skills/fourline/SKILL.md) with a redacted brief and request guided mode. Only share code you are allowed to share.
+
+## First task
+
+Try this in a test project using the assistant of your choice.
+
+> Use Fourline in guided mode. Give free standard shipping at exactly 5,000 cents. Keep the 450-cent fee below that and free shipping above it. Add a regression test. Start with the story and stop for my approval.
+
+Expect three examples at 4,999, 5,000 and 5,001 cents. The assistant should wait before planning. Inspect each subsequent decision before agreeing. [Walk through all four decisions](docs/skills.md#try-it-in-a-project).
+
+| Decision | Inspect before continuing |
+| --- | --- |
+| 1 · Story | Observable criteria, exclusions and uncertainties |
+| 2 · Plan | Proposed files, test cases, risks and commands |
+| 3 · Checks | Actual patch and every command that would execute project code |
+| 4 · Commit | Passing evidence, review findings and departures from the plan |
+
+## Choose how work runs
+
+| | Guided mode · default | Runner mode · optional |
+| --- | --- | --- |
+| Requirements | Assistant and project tools | Python 3.10+, Git 2.31+ and project tools |
+| State | Conversation and handoff | Saved jobs in the Git common directory |
+| Approvals | Assistant follows instructions | CLI validates transitions and the reviewed Git tree |
+| Changes | Current workspace or proposed patch in chat | Separate worktree per job |
+| Checks and repairs | Assistant requests permission and reports evidence | Configured commands and bounded repair rounds |
+| Dashboard | No background tracking | Local HTML snapshots, optional private notes |
+
+Use guided mode for direct collaboration. Its pauses depend on the assistant and host permissions. Use the runner for repeatable workflows, provider routing or parallel jobs. Guided conversations do not automatically become runner jobs. Fourline never requires a runtime dependency in your application.
+
+## Explore the dashboard
+
+The optional runner includes an offline dashboard with a searchable queue, check history, review notes and light and dark themes. From the Fourline source folder, open six fictional jobs. No API key, account or running server is required. On Windows use `py -3` if needed. On macOS or Linux you can use `python3`.
+
+```sh
+python -m fourline board --sample --open
+```
+
+Choose **Needs input**, then select **Prevent duplicate orders on retry**. Open **Brief** to compare the plan with the reviewer’s findings. **Activity** shows the failed check and repair. **Files** lists the affected paths. Use the moon button to switch to dark mode.
+
+| To see your own jobs | Run from your application after installing Fourline |
+| --- | --- |
+| Status, check history, files and next steps | `fourline board --open` |
+| The same view with private story, plan and review notes | `fourline board --details --open` |
+
+The dashboard is a read-only HTML snapshot. Run the command again to refresh it. Review the current job before using a copied command. Approvals happen in the terminal.
+
+## Try a real Git workflow offline
 
 ```sh
 python -m fourline demo
 ```
 
-The offline demo builds a disposable Git repository. A test catches an incorrect shipping charge at the exact free-shipping threshold. A scripted repair updates the comparison, three tests pass, and a local branch records the result. The demo prints the paths to the patch, both check logs and a standalone HTML dashboard. Only the demo simulates model calls and approvals.
+The demo creates a temporary Git repository. A test catches an incorrect shipping charge at the free-shipping threshold. A scripted repair updates the comparison, three tests pass, and a local branch records the result. The demo prints paths to the patch, check logs and HTML dashboard. The demo simulates model calls and approvals. Git and the tests run locally.
 
-**[Follow the setup guide](docs/quickstart.md)** · [Providers](docs/providers.md) · [Architecture](docs/architecture.md) · [Command reference](docs/operations.md) · [Security](SECURITY.md)
-
-## Take it into another repository
+## Install the optional runner
 
 Install once in your preferred Python environment from the Fourline source folder.
 
@@ -43,7 +111,7 @@ fourline run dates
 
 Review `.fourline/config.json` and `.fourline/context.md` before the first job. A job starts from committed `HEAD`. Your uncommitted application changes stay in your original checkout. For a normal ChatGPT conversation choose `manual`, select the relevant files with `--include`, and use [the manual workflow](docs/providers.md#manual-chatgpt-claude-or-another-assistant).
 
-## How a job moves
+## How the runner processes a job
 
 ```mermaid
 flowchart LR
@@ -72,7 +140,7 @@ flowchart LR
 
 Approving advances the job to its next stop. A repair needs a fresh review of its changes. To request a revision, use `fourline feedback dates "Allow identical start and end dates"`. You can stop after a local commit. The optional `fourline pr dates` pushes to GitHub and opens a draft. Fourline never merges or deploys.
 
-## Choose a provider
+## Choose a runner provider
 
 | Provider | Best fit | Source access |
 | --- | --- | --- |
@@ -94,6 +162,8 @@ fourline board --open
 ## Repository map
 
 ```text
+skills/               Guided workflow and eleven standalone specialists
+.claude-plugin/       Plugin manifest and marketplace catalog
 fourline/
   cli.py              Command parser and operator prompts
   project.py          Setup, configuration and saved jobs
@@ -113,10 +183,12 @@ scripts/build.py      Portable executable builder
 
 ## Before using it with private code
 
+In guided mode, the host controls permissions and data sharing. Skill instructions cannot enforce approvals or isolate untrusted code. Review proposed edits, commands and host settings.
+
 Checks run project code with your account’s permissions. A Git worktree separates files and branches. It does not sandbox commands or isolate secrets. Use trusted repositories, review every command and diff, and isolate sensitive work in a disposable development environment. The [security guide](SECURITY.md) explains what each provider sees and where data is stored.
 
 ## Origins and contributions
 
-The structure draws on Qudrat Ullah’s [freeCodeCamp article](https://www.freecodecamp.org/news/how-to-build-software-factory-with-claude-code/) and ZazenCodes’ [Build a Better Software Factory with Claude Code](https://www.youtube.com/watch?v=RiaTyJ2POVo). Fourline implements its own runner, provider protocol, prompts and dashboard. See [the design notes](docs/architecture.md#design-sources) for the decisions behind it.
+The structure draws on Qudrat Ullah’s [freeCodeCamp article](https://www.freecodecamp.org/news/how-to-build-software-factory-with-claude-code/) and ZazenCodes’ [Build a Better Software Factory with Claude Code](https://www.youtube.com/watch?v=RiaTyJ2POVo). The [ZazenCodes skills collection](https://github.com/zazencodes/skills) informed the [decision records and review handoffs](docs/skills.md). Fourline implements its own runner, provider protocol, prompts and dashboard. See [the design notes](docs/architecture.md#design-sources) for the decisions behind it.
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md). Distributed under the [MIT license](LICENSE).

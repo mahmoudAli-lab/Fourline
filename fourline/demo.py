@@ -45,6 +45,7 @@ def fixture(job, role, message):
                    "edits": [{"path": "shipping.py", "before": "total_cents > 5000",
                               "after": "total_cents >= 5000"}]},
         "review": {"summary": "The staged comparison and three boundary tests match AC1–AC3.",
+                   "planChanges": "The repair completed the planned comparison. No extra scope.",
                    "verdict": "pass"},
         "security": {"summary": "The edit only changes a comparison. No new data access or logging.",
                      "verdict": "pass"}}

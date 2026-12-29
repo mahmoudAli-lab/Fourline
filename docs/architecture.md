@@ -1,8 +1,10 @@
 # Architecture and trust boundaries
 
-Fourline is a local Python CLI. Git supplies worktree isolation and content identities. The runner decides which transition is allowed. Each provider sees one role prompt and returns a proposal. Humans make the approval decisions.
+Fourline offers two entry points. The default [guided workflow](skills.md) lives entirely in Markdown. The assistant uses its host tools and current conversation. Optional specialist guides can run independently. Pauses are behavioral instructions. No background process records state, verifies changes or launches other agents.
 
-## From task to branch
+The optional Python runner owns a separate workflow. Git supplies worktree isolation and content identities. The runner decides which transition is allowed. Each provider sees one role prompt and returns a proposal. Humans make the approval decisions.
+
+## Runner workflow from task to branch
 
 ```mermaid
 flowchart TD

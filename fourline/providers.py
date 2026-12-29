@@ -95,7 +95,13 @@ def parse(role, raw):
     if role in REVIEWERS:
         if data.get("verdict") not in ("pass", "changes"):
             raise Problem("A reviewer must return a verdict of pass or changes.")
-        return {"summary": data["summary"], "verdict": data["verdict"]}
+        result = {"summary": data["summary"], "verdict": data["verdict"]}
+        if role == "review" and "planChanges" in data:
+            changes = data["planChanges"]
+            if not isinstance(changes, str) or not 1 <= len(changes.strip()) <= 4000:
+                raise Problem("planChanges must be a nonempty string up to 4,000 characters.")
+            result["planChanges"] = changes.strip()
+        return result
     if role not in WRITERS or not isinstance(data.get("edits"), list):
         raise Problem("Expected an edits array.")
     return {"summary": data["summary"], "edits": data["edits"]}

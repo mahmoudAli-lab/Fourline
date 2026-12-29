@@ -1,4 +1,6 @@
-# Fourline setup guide
+# Optional Fourline runner setup
+
+For the default workflow without Python, [install the Markdown skills](skills.md). The following steps are for enforced approvals, saved jobs and the dashboard.
 
 Start with the offline demo, then use a small task from a trusted project. Fourline runs outside the application. Your .NET, React, Python or other application has no dependency on Fourline at runtime.
 
@@ -11,14 +13,16 @@ git --version
 
 Use Python 3.10 or later and Git 2.31 or later. On Windows use `py -3` if `python` is unavailable. On macOS and Linux use `python3` where needed. Git needs a user name and email for real commits. The demo sets a local example identity in its own repository.
 
-If you have the release ZIP, extract it and open a terminal in the folder containing `README.md`. If you have published the project to GitHub, a new user can download it with Git.
+If you have the release ZIP, extract it and open a terminal in the folder containing `README.md`. To get a fresh checkout from GitHub, use Git.
 
 ```sh
 git clone https://github.com/mahmoudAli-lab/Fourline.git
 cd Fourline
 ```
 
-## 2. Run the offline exercise
+## 2. Preview the dashboard and run the offline exercise
+
+Run `python -m fourline board --sample --open` to explore six fictional jobs, then run the exercise below to create a real local branch.
 
 ```sh
 python -m fourline demo
@@ -81,7 +85,7 @@ Without a profile, auto-detection looks at root-level manifests. Mixed or unknow
 
 - **`.fourline/config.json`** defines providers, check commands, file restrictions, timeout and repair budget. Replace defaults with the actual commands used in CI. Use test commands that exit after one run.
 - **`.fourline/context.md`** records architectural boundaries, product rules and an example to follow. Omit customer details and secrets.
-- **`--skills`** optionally creates `.claude/skills/fourline/SKILL.md` and `.agents/skills/fourline/SKILL.md`. Both guide an interactive coding assistant through the CLI. Existing files are preserved. No hook or background process is installed.
+- **`--skills`** installs [twelve optional skills](skills.md) under `.claude/skills/` and `.agents/skills/` for operating the CLI, drafting decisions and handing over a job. Existing files are preserved. No hook or background process is installed.
 
 For a team, review and commit the configuration and any optional skills like other project tooling. Fourline snapshots the current configuration when creating a job, even if those files are uncommitted. Application source always comes from the current commit.
 
@@ -132,7 +136,7 @@ fourline board --open
 git log -1 fourline/dates
 ```
 
-The dashboard is a local snapshot. Run the board command again to refresh it. For local adoption, review the commit and use your usual Git workflow. To open a GitHub draft PR, verify your application’s `origin`, the base branch, the proposed diff and the generated PR text first.
+The dashboard is a local snapshot. Use `fourline board --details --open` for a separate, private version with story, plan and review notes for all jobs. Run the board command again to refresh it. For local adoption, review the commit and use your usual Git workflow. To open a GitHub draft PR, verify your application’s `origin`, the base branch, the proposed diff and the generated PR text first.
 
 ```sh
 git remote -v

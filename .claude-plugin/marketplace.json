@@ -1,0 +1,12 @@
+{
+  "name": "fourline-tools",
+  "description": "Portable software delivery skills for Claude Code and other coding assistants.",
+  "owner": { "name": "Fourline contributors" },
+  "plugins": [
+    {
+      "name": "fourline",
+      "source": "./",
+      "description": "Use the full Fourline workflow or one specialist skill at a time."
+    }
+  ]
+}

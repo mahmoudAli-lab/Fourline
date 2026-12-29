@@ -67,6 +67,10 @@ def parser():
     board = cmd("board", "generate a local, offline HTML dashboard snapshot")
     board.add_argument("--output", type=Path, help="write a new HTML file at this path")
     board.add_argument("--open", action="store_true", help="open in the default browser")
+    mode = board.add_mutually_exclusive_group()
+    mode.add_argument("--sample", action="store_true", help="explore fictional jobs outside any repository")
+    mode.add_argument("--details", action="store_true",
+                      help="include private story, plan and review summaries in a separate snapshot")
     cmd("pr", "push the approved commit to origin and open a GitHub draft PR", True)
     return p
 
@@ -125,6 +129,9 @@ def run_many(project, args):
 
 def dispatch(args):
     action = args.action
+    if action == "board" and args.sample:
+        print(dashboard.sample(output=args.output, launch=args.open).as_uri())
+        return 0
     if action == "demo":
         target = args.dir or Path(tempfile.mkdtemp(prefix="fourline-")) / "shop"
         project, job = demo.run(target)
@@ -173,7 +180,7 @@ def dispatch(args):
                 stage = "reply-" + job["waiting"] if job.get("waiting") else job["stage"]
                 print(clean(f"{job['id']:<20} {stage:<20} {job['request'].splitlines()[0][:72]}"))
     elif action == "board":
-        print(dashboard.render(project, output=args.output, launch=args.open).as_uri())
+        print(dashboard.render(project, output=args.output, launch=args.open, details=args.details).as_uri())
     elif action == "pr":
         print(clean(github.publish(project, args.id)))
     return 0

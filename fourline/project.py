@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from importlib import resources
 import os
 from pathlib import Path
 import re
@@ -15,6 +16,21 @@ PROFILES = ("auto", "python", "pytest", "node", "dotnet", "go", "rust", "custom"
 ROLES = ("intake", "story", "plan", "backend", "frontend", "tests", "review",
          "security", "accessibility", "repair")
 RESERVED = {"con", "aux", "prn", "nul", *(f"{p}{i}" for p in ("lpt", "com") for i in range(10))}
+
+
+def skill_files():
+    """Load the same guides from a checkout, installed wheel or portable archive."""
+    directory = resources.files("fourline").joinpath("_skills")
+    if not directory.is_dir():
+        directory = Path(__file__).resolve().parents[1] / "skills"
+    guides = {}
+    for entry in sorted(directory.iterdir(), key=lambda p: p.name):
+        if not re.fullmatch(r"fourline(?:-[a-z0-9]+)*", entry.name) or not entry.is_dir():
+            continue
+        guides[entry.name] = entry.joinpath("SKILL.md").read_text(encoding="utf-8")
+    if "fourline" not in guides:
+        raise Problem("Missing Fourline skills. Reinstall the runner from a complete distribution.")
+    return guides
 
 
 def job_id(value):
@@ -115,8 +131,9 @@ class Project:
         items = {self.config: dump(defaults(profile, provider)),
                  self.folder / "context.md": asset("context.md")}
         if skills:
-            for name in (".claude", ".agents"):
-                items[self.root / name / "skills/fourline/SKILL.md"] = asset("skill.md")
+            for skill, guide in skill_files().items():
+                for name in (".claude", ".agents"):
+                    items[self.root / name / "skills" / skill / "SKILL.md"] = guide
         for path, content in items.items():
             if any(parent.is_symlink() for parent in path.parents if parent.is_relative_to(self.root)):
                 raise Problem(f"Refusing a symlinked configuration directory for {path}")

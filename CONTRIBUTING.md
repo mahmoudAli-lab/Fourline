@@ -4,7 +4,9 @@ Small changes with reproducible tests make this tool easier to trust. Please des
 
 ## Development
 
-Use Python 3.10+ and Git 2.31+. Run the following commands at the repository root.
+For a guide change, edit the matching folder in `skills/` and update [the catalog](docs/skills.md). Keep guides usable individually and verify that the default flow never calls the runner. Run `node --test tests/skills.test.mjs` at the repository root. If Claude Code is available, also run `claude plugin validate .`. Rehearse a small task with a missing approval and a failing check.
+
+For the optional runner, use Python 3.10+ and Git 2.31+. Run the following commands at the repository root.
 
 ```sh
 python -m unittest discover -v

@@ -60,7 +60,7 @@ fourline run boundary
 
 The adapter uses print mode with a JSON result envelope, disables session persistence and slash commands, and requests Read, Glob and Grep. It does not grant Bash or file-editing tools. The working directory is the job worktree. Review your local settings, integrations and hooks. See the [CLI reference](https://code.claude.com/docs/en/cli-reference).
 
-If you prefer an interactive assistant, run `fourline init --skills` in the application, then invoke `/fourline` in Claude Code or select the Fourline skill in Codex. The skill is a guide. The CLI owns the workflow. Use manual mode for the active assistant to answer prompts directly.
+For [guided mode](skills.md), use the standalone skill directly. To operate an existing CLI job through the skill, explicitly request runner mode and specify the job ID. Use the manual provider to let the active assistant answer role prompts. Only the operator should approve a runner stage.
 
 ## Direct APIs
 
