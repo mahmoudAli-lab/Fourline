@@ -1,0 +1,102 @@
+name: Publish GitHub Package
+run-name: Publish Fourline ${{ inputs.tag }} to GitHub Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Latest published release tag (e.g. v0.4.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: fourline-github-packages
+
+env:
+  TAG: ${{ inputs.tag }}
+  PACKAGE: '@mahmoudali-lab/fourline'
+
+jobs:
+  verify:
+    name: Test the tagged source and verify the release archive
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.archive.outputs.digest }}
+    steps:
+      - name: Require main and a matching stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" = "$TAG"
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check identity and run the test suite without package write access
+        run: |
+          test "$(node -p 'require("./package.json").name')" = "$PACKAGE"
+          test "v$(node -p 'require("./package.json").version')" = "$TAG"
+          npm ci
+          npm test
+      - name: Compare release files with a fresh build of the tag
+        id: archive
+        shell: bash
+        run: |
+          file="mahmoudali-lab-fourline-${TAG#v}.tgz"
+          base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"
+          dir="$(mktemp -d)"
+          curl -fsSL --retry 3 "$base/$file" -o "$dir/$file"
+          curl -fsSL --retry 3 "$base/SHA256SUMS.txt" -o "$dir/SHA256SUMS.txt"
+          digest="$(sha256sum "$dir/$file" | cut -d' ' -f1)"
+          grep -Fx "$digest  $file" "$dir/SHA256SUMS.txt"
+          npm pack --ignore-scripts --silent
+          mkdir "$dir/build" "$dir/release"
+          tar -xzf "$file" -C "$dir/build"
+          tar -xzf "$dir/$file" -C "$dir/release"
+          diff -r --no-dereference "$dir/build" "$dir/release"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish and verify the registry installation
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: https://npm.pkg.github.com
+          scope: '@mahmoudali-lab'
+          package-manager-cache: false
+      # No source checkout or package lifecycle scripts in this job.
+      - name: Publish the verified bytes and check a clean install
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        run: |
+          file="mahmoudali-lab-fourline-${TAG#v}.tgz"
+          spec="$PACKAGE@${TAG#v}"
+          curl -fsSL --retry 3 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$file" -o "$file"
+          echo "$DIGEST  $file" | sha256sum --check
+          if ! npm view "$spec" version >/dev/null 2>&1; then
+            npm publish "./$file" --ignore-scripts --registry=https://npm.pkg.github.com
+          fi
+          dir="$(mktemp -d)"
+          npm install --prefix "$dir" --cache "$dir/cache" --ignore-scripts --no-audit --no-fund "$spec"
+          test -x "$dir/node_modules/.bin/fourline"
+          tar -xzf "$file" -C "$dir"
+          diff -r --no-dereference "$dir/package" "$dir/node_modules/$PACKAGE"
+          echo "Installed and verified $spec from GitHub Packages." >> "$GITHUB_STEP_SUMMARY"
