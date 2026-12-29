@@ -4,7 +4,7 @@
 
 **Guide a change from a brief to a reviewed commit in Claude Code, Codex or a chat assistant.** Start with one Markdown skill. Add the optional TypeScript CLI when you need job history, isolated Git branches and enforced approvals.
 
-[Start here](#start-with-one-skill) · [12 skills](docs/skills.md) · [Optional runner](docs/quickstart.md) · [Dashboard](#explore-the-dashboard) · [Security](SECURITY.md) · [MIT](LICENSE)
+[Start here](#start-with-one-skill) · [12 skills](docs/skills.md) · [Install the CLI](#install-the-optional-runner) · [Releases](https://github.com/mahmoudAli-lab/Fourline/releases) · [Dashboard](#explore-the-dashboard) · [Security](SECURITY.md) · [MIT](LICENSE)
 
 ## Start with one skill
 
@@ -95,9 +95,26 @@ The demo creates a temporary Git repository. A test catches an incorrect shippin
 
 ## Install the optional runner
 
-Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. From the Fourline checkout, install the compiler and build with `npm ci`. Then run the following commands.
+Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. Install the prebuilt [v0.4.0 release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.4.0) without a GitHub login or a source checkout.
 
 ```sh
+npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz
+fourline --version
+fourline demo
+fourline board --sample --open
+```
+
+**GitHub Packages** is an alternative for teams using its npm registry. GitHub requires authentication even for public npm packages. Use a classic personal access token with `read:packages` at the password prompt. Keep tokens out of commands and repository files.
+
+```sh
+npm login --scope=@mahmoudali-lab --auth-type=legacy --registry=https://npm.pkg.github.com
+npm install --global --ignore-scripts @mahmoudali-lab/fourline@0.4.0
+```
+
+**Build from source** in a Fourline checkout to try unreleased changes.
+
+```sh
+npm ci
 npm pack
 npm install --global ./mahmoudali-lab-fourline-0.4.0.tgz --ignore-scripts
 fourline --version
