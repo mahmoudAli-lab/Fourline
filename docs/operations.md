@@ -62,7 +62,7 @@ The adapter supports a single matching fetch and push URL on `github.com` using 
 - `checks` is a nonempty array of argument arrays. Every command starts in the job worktree. No shell is requested. Avoid pipe operators, inline secrets and shell wrappers. Use a reviewed project script if the build needs several steps. A nonzero exit stops the sequence.
 - `timeoutSeconds` is a per-process or request timeout between 1 and 7,200. It is not a full-job deadline. Provider CLIs and projects can spawn subprocesses. Cancel or isolate external resources separately.
 - `maxRepairs` is an automatic retry limit from zero to five. An operator can explicitly request an additional revision.
-- `protected` blocks edits matching the listed patterns. `protectExisting` protects matching paths that already existed in the base commit and permits new files. `securityGlobs` routes matching changes to the security reviewer. Patterns use case-insensitive Python fnmatch syntax on the whole slash-separated path. An asterisk can match slashes.
+- `protected` blocks edits matching the listed patterns. `protectExisting` protects matching paths that already existed in the base commit and permits new files. `securityGlobs` routes matching changes to the security reviewer. Patterns match the whole slash-separated path without case sensitivity. An asterisk can match slashes. Use `?` for a single character and `[a-z]` or `[!0-9]` for character sets.
 - `shareFailureOutput` defaults to false. The repair role receives failed command arguments and exit codes. A private local log contains recent stdout and stderr. Enable the flag only if you can share up to 3,500 characters of failed command output with the repair provider.
 - One role can propose up to 60 literal replacements across 24 files. Each resulting file must fit within 256,000 UTF-8 bytes. Total job diff is capped at 96,000 characters. These limits favor small tasks.
 - Selected context is limited to 120,000 source characters and 16,000 characters of project rules. Prompts include up to 240 repo paths, role outputs and the current diff. Individual models may have smaller context limits. Split large tasks.
@@ -75,11 +75,15 @@ The adapter supports a single matching fetch and push URL on `github.com` using 
 | `needs-info` or `declined` | Read the intake summary. Clarify with `fourline feedback ID "..."`. |
 | A model command failed or returned invalid JSON | Fix the login or response. Retry `fourline run ID`, or switch the current role to manual with `fourline use ID manual --role ROLE` and run again. |
 | A manual answer used stale source | Read the latest prompt and supply a corrected literal replacement. If needed, create a new job with more files selected. |
-| No tests found | Check the working directory and discovery options. The runner treats a standard unittest zero-test result as failure. Make your other test tools fail if they discover nothing. |
+| No tests found | Check the working directory and discovery options. The runner treats a zero-test result from Node’s standard test reporter or unittest as failure. Make your other test tools fail if they discover nothing. |
 | Build cannot find dependencies | A fresh checkout contains tracked files only. Prepare dependencies in the application’s check commands or activate a trusted external environment. A configuration change needs a new job. |
 | `blocked` after failures | Read the last log and findings. Use feedback for a repair. After fixing only the environment, use `fourline recheck ID` and approve checks again. |
 | Git worktree drift | Inspect `git -C "/worktree" status --short` and both staged and unstaged diffs. Preserve work before restoring anything. If uncertain, start a new job with a new ID and compare manually. |
 | Interrupted session | Inspect `fourline show ID` and the worktree. Resume with `fourline run ID` after confirming the state. A paid request may repeat. If a commit already exists, inspect it before taking further action. |
+
+### Recover an interrupted job
+
+The runner creates an exclusive file at `fourline/locks/ID.lock` inside the Git common directory. A killed process may leave it behind. Inspect the recorded PID, job and worktree. Only after confirming the owning process has stopped, remove that individual stale lock and run `fourline show ID`. Keep active locks in place.
 
 ## Cleanup
 

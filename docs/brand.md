@@ -6,9 +6,9 @@
 
 ## Artwork
 
-- [Transparent PNG mark](../fourline/assets/fourline.png) · 1254 × 1254 pixels
+- [Transparent PNG mark](../assets/fourline.png) · 1254 × 1254 pixels
 - [GitHub banner](../assets/fourline-banner.webp) · 2048 × 682 pixels
-- Dashboard preview · run `python -m fourline board --sample --open` in the source checkout.
+- Dashboard preview · run `npm ci` and `npm run board` in the source checkout.
 
 Use the square mark for avatars and app icons. Allow a clear margin of roughly one stroke. Keep the banner at its original proportions. Use **Fourline** in prose and `fourline` in commands. Both images were generated for this project with AI.
 

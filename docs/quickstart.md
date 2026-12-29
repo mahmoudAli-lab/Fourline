@@ -1,31 +1,35 @@
 # Optional Fourline runner setup
 
-For the default workflow without Python, [install the Markdown skills](skills.md). The following steps are for enforced approvals, saved jobs and the dashboard.
+For the default workflow without the CLI, [install the Markdown skills](skills.md). The following steps are for enforced approvals, saved jobs and the dashboard.
 
 Start with the offline demo, then use a small task from a trusted project. Fourline runs outside the application. Your .NET, React, Python or other application has no dependency on Fourline at runtime.
 
 ## 1. Check prerequisites
 
 ```sh
-python --version
+node --version
+npm --version
 git --version
 ```
 
-Use Python 3.10 or later and Git 2.31 or later. On Windows use `py -3` if `python` is unavailable. On macOS and Linux use `python3` where needed. Git needs a user name and email for real commits. The demo sets a local example identity in its own repository.
+Use Node.js 22.14 or later with npm and Git 2.31 or later. Git needs a user name and email for real commits. The demo sets a local example identity in its own repository.
 
 If you have the release ZIP, extract it and open a terminal in the folder containing `README.md`. To get a fresh checkout from GitHub, use Git.
 
 ```sh
 git clone https://github.com/mahmoudAli-lab/Fourline.git
 cd Fourline
+npm ci
 ```
+
+Run `npm ci` in the extracted folder too if you used a ZIP. It installs the pinned build tools and compiles the CLI into `dist/`. The runner itself uses Node built-ins.
 
 ## 2. Preview the dashboard and run the offline exercise
 
-Run `python -m fourline board --sample --open` to explore six fictional jobs, then run the exercise below to create a real local branch.
+Run `npm run board` to explore six fictional jobs, then run the exercise below to create a real local branch.
 
 ```sh
-python -m fourline demo
+npm run demo
 ```
 
 Expect a local `free-shipping` job at `committed` in round 2. The demo creates a fresh temporary directory on every run. It never uses an AI token. Open the printed dashboard URL in your browser. The two check attempts show the original failure and the successful repair.
@@ -41,23 +45,21 @@ The first command should print nothing. The second shows an inclusive comparison
 
 ## 3. Choose how to run Fourline
 
-**Portable option** — from the Fourline directory, run the following commands. If your ZIP already includes `dist/fourline.pyz`, skip the build.
+**Install the command** from your built checkout. This builds a portable npm archive and installs it at your npm global prefix.
 
 ```sh
-python scripts/build.py
-python dist/fourline.pyz --help
-```
-
-Keep that file outside your application. Replace `fourline` below with `python /absolute/path/to/fourline.pyz`. For example, in PowerShell you can use `py -3 C:\Tools\fourline.pyz status`. The portable option works offline.
-
-**Installed command** — from the Fourline source folder, use an active virtual environment or a dedicated environment for this CLI.
-
-```sh
-python -m pip install .
+npm pack
+npm install --global ./mahmoudali-lab-fourline-0.4.0.tgz --ignore-scripts
 fourline --version
 ```
 
-The package build may download setuptools. If the command is missing, activate the same environment or use the portable option. Use `python -m fourline` in an environment that has the package installed. You can also stay in the Fourline source folder and use `python -m fourline -C "/path/to/application" status`.
+Expect `0.4.0`. Use the filename printed by `npm pack` for later versions. The archive includes the compiled CLI, role instructions, all 12 skills and dashboard assets. You can install it with `--offline` on another machine with Node and npm.
+
+**Run from the checkout** if you prefer to avoid a global install. Replace `fourline` with `node /absolute/path/to/Fourline/dist/cli.js`. For example, in PowerShell run `node "C:/Tools/Fourline/dist/cli.js" -C "C:/Work/Shop" status`.
+
+### Upgrading from 0.3
+
+Finish or stop any active runner process before switching versions. Use `fourline --version` and check `Get-Command fourline -All` in PowerShell or `type -a fourline` in Bash if an older command wins on PATH. The CLI retains version 1 configuration, job JSON, worktrees and existing skill copies. Avoid running two versions against the same project. Review `fourline status` and run `fourline run ID` to refresh any pending manual prompt before requesting a fresh reply. For existing jobs, review any stored check commands that depend on a specific interpreter.
 
 ## 4. Set up an existing Git project
 
@@ -95,7 +97,7 @@ Use [dotnet-react.json](../examples/dotnet-react.json) as the content of `.fourl
 
 ### Example for FastAPI
 
-Use [fastapi.json](../examples/fastapi.json). Run the portable file with your application’s virtual environment active and its Python interpreter. The `{python}` placeholder resolves to that exact interpreter. Install pytest, Ruff and the application’s dependencies there. Each worktree starts without an untracked `.venv` or `.env`. Ensure imports and tests use the worktree source.
+Use [fastapi.json](../examples/fastapi.json). This profile is for applications that already use Python. The CLI itself only needs Node and Git. Activate the application environment on PATH. The `{python}` placeholder starts `python3` on Unix or `python` on Windows. Set an absolute executable path in project checks to pin a specific environment. Install pytest, Ruff and the application’s dependencies there. Each worktree starts without an untracked `.venv` or `.env`. Ensure imports and tests use the worktree source.
 
 ## 5. Verify the tools and create one small job
 
@@ -110,7 +112,7 @@ fourline run dates
 For the shipping demo project, use this self-contained alternative in the printed demo repository. The demo repository defaults to manual responses. Swap `manual` for `codex` or `claude` to try an authenticated CLI.
 
 ```sh
-fourline new boundary "Give free standard shipping at 5000 cents or more. Preserve the 450-cent fee below that and add a boundary test." --provider manual --include shipping.py --include test_shipping.py
+fourline new boundary "Give free standard shipping at 5000 cents or more. Preserve the 450-cent fee below that and add a boundary test." --provider manual --include shipping.mjs --include shipping.test.mjs
 fourline run boundary
 ```
 
