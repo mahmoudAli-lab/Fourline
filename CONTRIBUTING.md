@@ -19,6 +19,22 @@ Run `npm run test:browser` with Chrome or Chromium available to verify the sampl
 
 The tests create disposable Git repositories and simulate remote interfaces. No provider credentials or GitHub account are required. If you have an authorized account, run a separate smoke test in a disposable project before claiming live compatibility.
 
+## Publishing a stable release
+
+1. Confirm the CLI, plugin and marketplace versions match. Wait for the intended commit to pass CI on `main`. Build a clean checkout of that commit using Node.js 24.
+2. Run the following in Bash on Linux. Keep the two spaces between the SHA-256 digest and the filename if you generate the checksum with another tool.
+
+   ```sh
+   npm ci
+   npm test
+   archive="$(npm pack --silent)"
+   sha256sum "$archive" > SHA256SUMS.txt
+   ```
+
+3. Use **Releases → Draft a new release**. Target the tested commit, use a tag such as `v0.4.0` matching the package version, and attach the archive and `SHA256SUMS.txt`. Publish it as the latest stable release.
+4. Open [Publish GitHub Package](https://github.com/mahmoudAli-lab/Fourline/actions/workflows/publish.yml) and choose **Run workflow** on `main`. Enter the exact release tag. The workflow tests the tagged source and compares the build with the download before publishing to GitHub Packages. Only the publish job has package write permission. It uses GitHub's built-in token.
+5. Confirm the registry installation check passes and the package links back to Fourline. A retry verifies an already published version. Use a new version for changed bytes. Keep the README installation commands aligned with the release.
+
 ## Extending the runner
 
 - To add a model provider, try the [command protocol](docs/providers.md#custom-commands-and-local-models) first. For a built-in adapter, register it in `src/model.ts`, add request and parsing logic in `src/providers.ts`, update doctor checks and add offline contract tests.
