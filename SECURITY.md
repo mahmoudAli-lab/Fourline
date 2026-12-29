@@ -1,5 +1,9 @@
 # Security and privacy
 
+## Guided skills
+
+Guided mode uses the assistant's existing permissions. A Markdown instruction cannot enforce an approval, sandbox commands or protect a branch. Review project instructions, copied guides, proposed edits and tool requests. Do not share confidential source or raw credentials with an unauthorized provider. The optional runner's protections below apply only to jobs it manages.
+
 Fourline is a local development tool for trusted projects. Start with its offline demo. Use disposable environments without production credentials for sensitive tasks.
 
 ## What executes
@@ -15,7 +19,7 @@ Fourline is a local development tool for trusted projects. Start with its offlin
 
 Manual mode writes a local prompt. Direct API modes send the prompt, which may contain the task, selected source code, project context, file names, test command arguments, prior decisions and a diff. The default omits raw failed check output from the repair prompt. CLI providers can gather additional context. Review any uploaded files and restrict access to job directories. Keep secrets out of all prompts, configs and logs. Apply your organization’s data residency, model approval and retention rules.
 
-The private dashboard includes project and branch names, task titles, file names, check results, Git identifiers and timing. Review it before sharing. Only an explicit `fourline pr` publishes through the built-in GitHub integration. Read the PR text first. It may contain model-generated links, mentions or issue references. Never attach job data to a public issue.
+The private dashboard includes project and branch names, task titles, file names, check results, Git identifiers and timing. The optional `board --details` writes role summaries, including the story, plan and reviewer comments, to a separate private file. Review any snapshot before sharing. Only an explicit `fourline pr` publishes through the built-in GitHub integration. Read the PR text first. It may contain model-generated links, mentions or issue references. Never attach job data to a public issue.
 
 ## Reporting an issue
 
