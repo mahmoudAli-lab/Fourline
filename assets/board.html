@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Fourline · Factory dashboard</title>
+<style>
+:root{
+ color-scheme:light;--bg:#f4f6f9;--panel:#fff;--faint:#f6f8fb;--ink:#131f32;--sub:#57657a;
+ --line:#dfe4ec;--line2:#e9edf3;--accent:#fa5522;--focus:#bc3a0b;--active:#fff5ee;
+ --ok:#067057;--ok-bg:#dcf6ec;--warn:#994113;--warn-bg:#ffecd9;--err:#af2541;--err-bg:#fce7eb;
+ --blue:#3057ac;--blue-bg:#e9efff;--shadow:0 2px 4px #0e234005,0 8px 26px #0e234004
+}
+:root[data-theme=dark]{
+ color-scheme:dark;--bg:#0b111c;--panel:#131e30;--faint:#18263a;--ink:#f2f5fb;--sub:#acbad0;
+ --line:#2e3b50;--line2:#253247;--accent:#ff723c;--focus:#ff986a;--active:#302521;
+ --ok:#74e6bf;--ok-bg:#133d39;--warn:#ffbe80;--warn-bg:#472d1e;--err:#ff96a7;--err-bg:#452334;
+ --blue:#abc3ff;--blue-bg:#253659;--shadow:none
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+button,input{min-width:0}button{transition:background .15s,border-color .15s}
+h1,h2,h3,p{margin:0}h1,h2{letter-spacing:-.04em;line-height:1.2;font-weight:720}
+h1{font-size:clamp(26px,3vw,34px)}h2{font-size:clamp(21px,2.1vw,27px);overflow-wrap:anywhere}h3{font-size:16px;letter-spacing:-.02em}
+small,.sub,footer{font-size:13px;color:var(--sub)}
+code,.mono,kbd{font:12px/1.5 "SFMono-Regular",Consolas,"Liberation Mono",monospace;overflow-wrap:anywhere}
+svg{width:17px;height:17px;flex-shrink:0;vertical-align:middle}
+.wrap{max-width:1320px;padding:0 clamp(20px,4.2vw,64px);margin:auto}
+.row,.line,.with-icon,header .wrap,.brand,.metrics button,.pills,.copy,.tabs,.chip{display:flex;align-items:center;gap:10px}
+.row{justify-content:space-between;flex-wrap:wrap}.with-icon{gap:6px;min-width:0}
+header{background:#0d1626;color:white;border-bottom:1px solid #293345}
+header .wrap{height:70px;gap:24px}.brand{gap:8px;font-size:23px;letter-spacing:-1px;font-weight:740}
+.brand img{width:39px;height:39px}#project{border-left:1px solid #394557;padding-left:23px;min-width:0;color:#d4deed}
+#project span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mode{margin-left:auto;white-space:nowrap;color:#c2cede;font-size:13px}
+#theme{border:1px solid #3b4658;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none}
+#theme:hover{background:#263247}#theme:focus-visible{outline-color:#ffa077}
+.title{margin:30px 0 20px;align-items:baseline}#stamp{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.panel,.metrics button{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-width:0}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:22px}
+.metrics button{padding:18px 17px;gap:11px;text-align:left;border-radius:13px;position:relative;overflow:hidden}
+.metrics button:hover{border-color:var(--accent)}
+.metrics b{margin-left:auto;font-size:26px;letter-spacing:-1px;line-height:1.2}
+.metrics .name{font-size:14px;font-weight:580;line-height:1.2}
+.metrics button[aria-pressed=true]{background:#18263b;border-color:#263956;color:#fff;box-shadow:inset 0 -3px var(--accent)}
+.metrics .glyph,.status{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;flex:none}
+.glyph svg{width:19px;height:19px}.all{color:#fc7846;background:#ff64231c}
+.wait{color:var(--warn);background:var(--warn-bg)}.active{color:var(--blue);background:var(--blue-bg)}
+.bad{color:var(--err);background:var(--err-bg)}.good{color:var(--ok);background:var(--ok-bg)}
+.workspace{display:grid;grid-template-columns:minmax(295px,30%) minmax(0,1fr);align-items:start;gap:20px}
+aside{padding:19px 13px 10px}.queue-head{padding:0 7px 14px}
+#count,.count{background:var(--faint);color:var(--sub);padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600}
+.search{display:flex;align-items:center;position:relative;padding:0 5px 12px;color:var(--sub)}
+.search svg{position:absolute;left:17px;pointer-events:none}
+input{width:100%;border-radius:9px;padding:10px 12px 10px 37px;border:1px solid var(--line);background:var(--faint);font-size:13px;color:var(--ink)}
+input::placeholder{color:var(--sub)}
+.jobs{display:grid;grid-auto-rows:max-content;max-height:590px;overflow:auto;scrollbar-width:thin;padding:4px;gap:3px}
+.job{width:100%;text-align:left;padding:13px 14px;display:grid;gap:6px;border-radius:10px;border:1px solid transparent}
+.job:hover,.tabs button:hover{background:var(--faint)}
+.job[aria-pressed=true]{border-color:var(--accent);background:var(--active);box-shadow:inset 3px 0 var(--accent)}
+.job .mono,.updated{color:var(--sub);font-size:12px}.updated{white-space:nowrap}
+.job .task{font-size:14px;font-weight:620;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chip{display:inline-flex;font-size:12px;line-height:1.45;font-weight:610;border-radius:6px;gap:6px;padding:3px 8px;width:fit-content}
+.chip:before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%;flex:none}
+.head{padding:24px 28px 0}.head h2{margin:12px 0}.pills{gap:9px 22px;flex-wrap:wrap;font-size:13px}
+.pills,.branch{color:var(--sub)}.pills svg,.branch svg{width:15px;height:15px}
+.flow{display:flex;margin:26px 0 15px}
+.step{position:relative;flex:1;min-width:0;text-align:center;color:var(--sub);font-size:12px;font-weight:550}
+.step:before{content:"";height:2px;position:absolute;left:-50%;width:100%;top:16px;background:var(--line)}
+.step:first-child:before{display:none}.step.done:before,.step.current:before{background:#40b698}
+.dot{position:relative;display:grid;place-items:center;width:33px;height:33px;margin:0 auto 7px;border-radius:50%;background:var(--faint);border:1px solid var(--line);box-shadow:0 0 0 4px var(--panel)}
+.done .dot{background:#0c8069;color:white;border-color:#0c8069}
+.current .dot{background:var(--active);border:2px solid var(--accent);color:var(--focus);box-shadow:0 0 0 4px var(--active)}
+.current{color:var(--focus);font-weight:690}.stopped .dot{background:var(--err-bg);color:var(--err);border-color:currentColor}.stopped{color:var(--err)}
+.tabs{padding:0 28px;gap:22px;border-bottom:1px solid var(--line)}
+.tabs button{padding:13px 0 12px;border-bottom:3px solid transparent;font-size:14px;font-weight:610;color:var(--sub)}
+.tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--accent)}
+#pane{padding:21px 28px 25px;min-width:0}
+.decision{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--faint)}
+.decision h3 svg{color:var(--focus)}.decision p{padding:5px 0 13px}
+.terminal{display:flex;align-items:center;gap:8px;background:#111e32;color:#eef3ff;padding:9px 10px 9px 14px;border-radius:8px}
+.terminal code{min-width:0;font-size:13px}.terminal>svg{color:#ff8457}
+.copy{margin-left:auto;padding:5px 9px;gap:6px;font-size:12px;border-radius:6px;border:1px solid #54637a;color:#ecf0f9;flex:none}
+.copy:hover{background:#31415c}.copy svg{width:14px;height:14px}
+.logrow{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line2);padding:12px 0}
+.logrow:last-child{border-bottom:0}.logrow>div{min-width:0;overflow-wrap:anywhere}.logrow b{font-weight:600}
+.logrow .sub{font-size:12px;margin-top:1px}.right{margin-left:auto;color:var(--sub);font-size:13px}
+.logrow .chip{flex:none}.status{border-radius:50%;width:28px;height:28px}.status svg{width:15px;height:15px}
+.section{margin:21px 0 4px}.notes{font-size:14px;line-height:1.65;color:var(--sub);white-space:pre-wrap;overflow-wrap:anywhere}
+.note{padding:0 0 16px}.note h3{margin-bottom:5px}.note:last-child{padding-bottom:0}
+.empty{padding:30px 20px;line-height:1.6;color:var(--sub)}.empty h3{color:var(--ink);margin-bottom:5px}
+.reset{color:var(--focus);font-weight:650;margin-top:12px}.footnote{border-top:1px solid var(--line2);padding-top:13px}
+footer{padding:18px 0 30px;line-height:1.6}
+@media(max-width:1090px){
+ .metrics{gap:10px}.metrics button{gap:8px;padding:16px 11px}.metrics .glyph{width:28px;height:28px}.metrics .name{font-size:13px}
+ .workspace{gap:14px}.head,#pane,.tabs{padding-left:20px;padding-right:20px}.metrics b{font-size:24px}
+}
+@media(max-width:940px){
+ .wrap{padding:0 20px}.metrics button{flex-wrap:wrap;padding:13px 15px;gap:7px}.metrics .name{order:3;flex:0 0 100%}
+ .workspace{grid-template-columns:260px minmax(0,1fr)}.head,#pane,.tabs{padding-left:16px;padding-right:16px}
+ .decision{padding:12px}.tabs{gap:16px}.flow{margin-left:-10px;margin-right:-10px}.step{font-size:11px}
+}
+@media(max-width:740px){
+ header .wrap{height:60px;gap:12px}.wrap{padding:0 14px}.brand{font-size:21px;gap:5px}.brand img{width:34px;height:34px}
+ #project{padding-left:12px}.title{margin:20px 0 15px;gap:5px}.workspace{grid-template-columns:minmax(0,1fr)}
+ .metrics{gap:6px;margin-bottom:13px}.metrics button{padding:11px 9px;gap:4px;border-radius:10px}
+ .metrics .glyph{width:22px;height:22px;border-radius:6px}.glyph svg{width:15px;height:15px}.metrics .name{font-size:12px}.metrics b{font-size:21px}
+ aside{padding:12px}.queue-head{padding:0 1px 8px}.search{padding:0 0 6px}.search svg{left:12px}
+ .jobs{max-height:154px;gap:5px;padding:4px}.job{gap:4px;padding:9px 10px}.job .task{-webkit-line-clamp:1}
+ .head{padding-top:16px}.flow{margin:19px -10px 8px}.tabs{gap:15px}.tabs button{font-size:13px}
+ .pills{gap:7px 12px;font-size:12px}.branch{font-size:11px}.logrow{gap:8px}.logrow .sub{font-size:11px}
+ .terminal code{font-size:12px}.copy{padding:6px}.copy span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+@media(max-width:550px){
+ #project{display:none}#mode{font-size:12px}.metrics button{justify-content:center;text-align:center;align-content:center;gap:3px;padding:9px 2px;flex-direction:column}
+ .metrics .glyph{display:none}.metrics .name{font-size:11px;flex-basis:auto;overflow-wrap:anywhere;max-width:100%}.metrics b{margin:0}
+ .metrics button:not([aria-pressed=true]){color:var(--ink)}.tabs{justify-content:space-between;gap:5px}
+ .step{font-size:10px}.dot{width:26px;height:26px}.dot svg{width:14px;height:14px}.step:before{top:12px}
+ .logrow .status{display:none}.row{gap:6px}.logrow{font-size:13px}.decision p{font-size:12px}
+ .head,#pane,.tabs{padding-left:13px;padding-right:13px}.title{display:grid}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+ <div class="brand"><img alt="" width="39" height="39" src="data:image/png;base64,__FOURLINE_LOGO__">Fourline</div>
+ <div class="with-icon" id="project"></div><div class="with-icon" id="mode"></div>
+ <button id="theme" aria-label="Dark mode" aria-pressed="false" title="Toggle dark mode"></button>
+</div></header>
+<main class="wrap">
+ <div class="row title"><h1>Factory dashboard</h1><div id="stamp" class="with-icon"></div></div>
+ <nav id="metrics" class="metrics" aria-label="Filter by job status"></nav>
+ <div class="workspace">
+  <aside class="panel" aria-label="Job queue">
+   <div class="row queue-head"><h3>Job queue</h3><span id="count"></span></div>
+   <div class="search" id="searchBox"><input id="search" type="search" aria-label="Search jobs" placeholder="Search title, ID or branch"></div>
+   <div id="jobs" class="jobs"></div>
+  </aside>
+  <article class="panel" id="details" aria-live="polite"></article>
+ </div>
+ <footer id="footer"></footer>
+ <noscript>Enable JavaScript in your local browser to explore this offline snapshot.</noscript>
+</main>
+<script type="application/json" id="snapshot">__FOURLINE_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("snapshot").textContent);
+const paths={
+ repo:"M5 3h14v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2 M3 19a2 2 0 0 1 2-2h14 M8 7h6",
+ clock:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2",
+ sun:"M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+ moon:"M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z",
+ lock:"M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3",
+ all:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+ wait:"M6 3h12v3c0 3-4 5-6 6 2 1 6 3 6 6v3H6v-3c0-3 4-5 6-6-2-1-6-3-6-6z M4 3h16M4 21h16",
+ active:"M2 12h5l3-9 4 18 3-9h5",
+ bad:"M11 4a1.2 1.2 0 0 1 2 0l9 15a1 1 0 0 1-1 1.5H3A1 1 0 0 1 2 19z M12 9v5m0 3h.01",
+ good:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M7.5 12l3 3 6-6",
+ check:"M5 12l4 4L19 6", cross:"M6 6l12 12M6 18L18 6",
+ search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6",
+ branch:"M6 3v12 M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M21 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M18 9q0 9-9 9",
+ file:"M5 2h9l5 5v15H5z M14 2v6h5 M9 13h6m-6 4h6",
+ shield:"M12 2l8 3v6q0 7-8 11-8-4-8-11V5z M9 12l2 2 4-4",
+ commit:"M2 12h5m10 0h5 M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0",
+ repeat:"M20 5v6h-6 M20 11a8 8 0 1 0-1 6",
+ copy:"M9 9h12v12H9z M15 6V3H3v12h3",
+ next:"M4 12h16 M14 6l6 6-6 6",shell:"M4 6l6 6-6 6 M12 18h8",
+ box:"M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5M12 12v10",
+ build:"M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"
+};
+function icon(key){
+ const ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg"),p=document.createElementNS(ns,"path");
+ for(const [k,v] of Object.entries({viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":1.8,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"}))s.setAttribute(k,v);
+ p.setAttribute("d",paths[key]);s.append(p);return s;
+}
+function el(tag,kind,txt){
+ const node=document.createElement(tag);node.className=kind||"";if(txt!=null)node.textContent=txt;return node;
+}
+function marked(key,text,cls=""){
+ const node=el("span","with-icon "+cls);node.append(icon(key),el("span","",text));return node;
+}
+function label(s){return s.replace(/-/g," ").replace(/^\w/,c=>c.toUpperCase())}
+function stamp(d){return new Date(d).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
+function age(d){
+ const m=Math.max(0,Math.round((Date.parse(data.generated)-Date.parse(d))/60000));
+ return m<1?"Just now":m<60?m+"m ago":m<1440?Math.floor(m/60)+"h ago":Math.floor(m/1440)+"d ago";
+}
+function state(j){
+ if(["committed","published"].includes(j.stage))return "good";
+ if(["blocked","declined"].includes(j.stage))return "bad";
+ if(j.waiting||j.stage.startsWith("approve-")||j.stage==="needs-info")return "wait";
+ return "active";
+}
+function chip(j){
+ const names={"approve-story":"Story approval","approve-plan":"Plan approval","approve-checks":"Check approval",
+ "approve-commit":"Commit approval","needs-info":"Needs clarification","published":"Draft PR","committed":"Committed"};
+ return el("span","chip "+state(j),j.waiting?"Reply needed":names[j.stage]||label(j.stage));
+}
+function flow(j){
+ const stages=[
+  ["Story","file","intake","story","approve-story","needs-info","declined"],
+  ["Plan","repo","plan","approve-plan"],["Build","build","backend","frontend","tests","repair"],
+  ["Checks","active","approve-checks","checks"],["Review","search","review","security","accessibility"],
+  ["Commit","commit","approve-commit"]];
+ const last=j.events.at(-1)?.action;
+ const stage=j.stage==="blocked"?(j.commit?"approve-commit":last==="checks"?"checks":stages[4].includes(last)?last:"repair"):j.stage;
+ const current=state(j)==="good"?stages.length:stages.findIndex(g=>g.slice(2).includes(stage));
+ const strip=el("div","flow");strip.setAttribute("aria-label","Job progress");
+ stages.forEach(([title,symbol],i)=>{
+  const stopped=i===current&&state(j)==="bad",done=i<current;
+  const step=el("div","step "+(done?"done":i===current?"current":"")+(stopped?" stopped":""));
+  const dot=el("span","dot");dot.append(icon(stopped?"cross":done?"check":symbol));
+  step.append(dot,el("span","",title));strip.append(step);
+  if(i===current)step.setAttribute("aria-current","step");
+  step.setAttribute("aria-label",title+" · "+(stopped?"blocked":done?"complete":i===current?"current":"pending"));
+ });
+ return strip;
+}
+function nextAction(j){
+ const status={
+  "approve-story":["Review the story","Check the acceptance criteria before planning."],
+  "approve-plan":["Review the plan","Confirm the affected files, design choices and tests."],
+  "approve-checks":["Inspect the patch","Approving checks runs project code locally. Review every command and change."],
+  "approve-commit":["Review the local commit","Checks and reviews passed. Inspect the patch and PR notes before committing."],
+  committed:["Inspect the local branch","This commit is local. Review the diff before opening a draft pull request."],
+  published:["Draft pull request","Review the draft and remote checks in GitHub."],
+  blocked:["Inspect the blocker","Check the latest findings and logs before deciding on a repair."],
+  declined:["Review the intake decision","Inspect the reason before revising the brief."],
+  "needs-info":["Clarify the brief","Check the outstanding question and supply your answer."]
+ };
+ const [name,info]=j.waiting?["Reply to "+label(j.waiting),"Read the pending prompt, then save the assistant’s response in reply.txt."]:
+  status[j.stage]||["Resume the job","Continue from "+label(j.stage)+". The next provider call may incur charges."];
+ const box=el("section","decision"),heading=el("h3","with-icon");
+ heading.append(icon("next"),el("span","",name));
+ const bar=el("div","terminal"),button=el("button","copy"),word=el("span","","Copy");
+ const value=state(j)==="bad"||j.stage==="needs-info"?"fourline show "+j.id:j.next;
+ const code=el("code","",value);button.setAttribute("aria-label","Copy "+(j.stage==="published"?"link":"command"));
+ button.append(icon("copy"),word);
+ button.onclick=async()=>{
+  let copied=true;
+  try{await navigator.clipboard.writeText(value)}
+  catch{copied=false;const sel=getSelection(),r=document.createRange();r.selectNodeContents(code);sel.removeAllRanges();sel.addRange(r)}
+  word.textContent=copied?"Copied":"Selected";button.replaceChildren(icon(copied?"check":"file"),word);
+  button.setAttribute("aria-label",copied?"Copied":"Text selected. Copy with your keyboard.");
+ };
+ bar.append(icon("shell"),code,button);
+ box.append(heading,el("p","sub",info),bar);
+ return box;
+}
+const filters={all:"All jobs",wait:"Needs input",active:"In progress",bad:"Blocked",good:"Finished"};
+const tools={claude:"Claude Code",codex:"Codex",manual:"Manual",openai:"OpenAI",anthropic:"Anthropic",demo:"Demo",command:"Custom command"};
+let selected=data.jobs[0]?.id,tab="Overview",filter="all";
+function row(title,subtitle,extra,e){
+ const r=el("div","logrow"),left=el("div"),status=el("span","status "+(e.passed==null?"active":e.passed?"good":"bad"));
+ status.append(icon(e.passed==null?e.provider?"box":"clock":e.passed?"check":"cross"));
+ left.append(el("b","",title),el("div","sub",subtitle));r.append(status,left,el("span","right",extra));
+ if(e.passed!=null)r.append(el("span","chip "+(e.passed?"good":"bad"),e.passed?"Passed":"Failed"));
+ return r;
+}
+function note(title,body){
+ const box=el("div","note");box.append(el("h3","",title),el("p","notes",body));return box;
+}
+function renderPane(j){
+ const pane=$("pane");pane.replaceChildren();
+ const gates=j.events.filter(e=>e.action==="checks");
+ if(tab==="Overview"){
+  pane.append(nextAction(j),el("h3","section","Check history"));
+  if(!gates.length)pane.append(el("p","sub","No checks have run yet."));
+  [...gates].reverse().forEach((g,i)=>pane.append(row("Attempt "+(gates.length-i),stamp(g.at),g.seconds+"s",g)));
+  const roles=j.events.filter(e=>e.provider),names=[...new Set(roles.map(e=>tools[e.provider]||label(e.provider)))];
+  if(roles.length)pane.append(el("div","footnote sub",roles.length+" role "+(roles.length===1?"response":"responses")+" · "+names.join(" and ")));
+ }else if(tab==="Brief"){
+  if(!j.notes){
+   pane.append(note("Private notes are hidden","Use fourline show "+j.id+" to inspect this job. To include story, plan and review notes for all jobs, run fourline board --details --open. Keep that file private."));
+   return;
+  }
+  const names={story:"Acceptance criteria",plan:j.stage==="approve-plan"?"Proposed plan":"Technical plan",planChanges:"Changes from the approved plan",review:"Code review",security:"Security review",accessibility:"Accessibility review",backend:"Backend",frontend:"Frontend",tests:"Tests",repair:"Latest repair"};
+  pane.append(el("p","sub note","Latest notes by role. Earlier reviews may predate a repair. Check the activity timeline before approval."));
+  for(const [role,title] of Object.entries(names))if(j.notes[role])pane.append(note(title,j.notes[role]));
+  if(!Object.keys(j.notes).length)pane.append(note("Awaiting a story","The first brief will appear after the story step."));
+ }else if(tab==="Activity"){
+  for(const e of [...j.events].reverse()){
+   let text=[stamp(e.at),e.provider&&(tools[e.provider]||label(e.provider))].filter(Boolean).join(" · ");
+   if(e.total_cost_usd!=null)text+=" · $"+Number(e.total_cost_usd).toFixed(4);
+   if(e.input_tokens!=null)text+=" · "+e.input_tokens+" in / "+(e.output_tokens??"—")+" out";
+   pane.append(row(label(e.action),text,e.seconds==null?"":e.seconds+"s",e));
+  }
+ }else{
+  pane.append(el("h3","","Changed files"));
+  if(!j.touched?.length)pane.append(el("p","sub","No files have changed yet."));
+  for(const file of j.touched||[]){const r=el("div","logrow");r.append(icon("file"),el("code","",file));pane.append(r)}
+  if(!data.sample)pane.append(el("p","footnote sub","Run fourline show "+j.id+" to locate the full patch and review notes."));
+ }
+}
+function detail(j){
+ const out=$("details");out.replaceChildren();
+ if(!j){
+  const empty=el("div","empty");
+  if(data.jobs.length){
+   const reset=el("button","reset","Clear filters");
+   reset.onclick=()=>{$("search").value="";filter="all";display();$("search").focus()};
+   empty.append(el("h3","","No matching jobs"),el("p","","Try another title, branch, issue number or status."),reset);
+  }else empty.append(el("h3","","No jobs yet"),el("p","","Create your first job from a trusted repository, then regenerate this dashboard."),el("code","","fourline new dates \"Reject invalid date ranges and add tests\""));
+  out.append(empty);return;
+ }
+ const head=el("section","head"),top=el("div","row");
+ top.append(marked("branch",j.branch,"branch mono"),chip(j));
+ const meta=el("div","pills");
+ meta.append(marked("shield",j.risk==="unrated"?"Risk pending":label(j.risk)+" risk"),marked("repeat","Round "+j.round),
+  marked("file",(j.touched?.length||0)+(j.touched?.length===1?" file":" files")),
+  marked("commit",j.commit?"Commit "+j.commit.slice(0,8):"Base "+j.base.slice(0,8)));
+ head.append(top,el("h2","",j.title),meta,flow(j));
+ const tabs=el("nav","tabs");tabs.setAttribute("aria-label","Job details");
+ for(const name of ["Overview","Brief","Activity","Files"]){
+  const b=el("button","",name);b.setAttribute("aria-pressed",String(name===tab));
+  b.onclick=()=>{tab=name;for(const btn of tabs.children)btn.setAttribute("aria-pressed",String(btn===b));renderPane(j)};
+  tabs.append(b);
+ }
+ const pane=el("section");pane.id="pane";out.append(head,tabs,pane);renderPane(j);
+}
+function display(){
+ const query=$("search").value.trim().toLowerCase();
+ const found=data.jobs.filter(j=>[j.title,j.id,j.branch,j.issue&&"#"+j.issue].join(" ").toLowerCase().includes(query));
+ for(const b of $("metrics").children){
+  const key=b.dataset.filter;
+  b.setAttribute("aria-pressed",String(key===filter));
+  b.lastElementChild.textContent=key==="all"?found.length:found.filter(j=>state(j)===key).length;
+ }
+ const jobs=found.filter(j=>filter==="all"||filter===state(j));
+ if(!jobs.some(j=>j.id===selected)){selected=jobs[0]?.id;tab="Overview"}
+ $("count").textContent=jobs.length+" of "+data.jobs.length;$("jobs").replaceChildren();
+ for(const j of jobs){
+  const b=el("button","job"),head=el("span","row"),updated=el("span","updated",age(j.updated));
+  updated.title=stamp(j.updated);
+  head.append(el("span","mono",j.issue?"#"+j.issue:j.id),updated);
+  b.setAttribute("aria-pressed",String(j.id===selected));
+  b.append(head,el("span","task",j.title),chip(j));
+  b.onclick=()=>{
+   selected=j.id;tab="Overview";
+   for(const btn of $("jobs").children)btn.setAttribute("aria-pressed",String(btn===b));
+   detail(j);
+  };
+  $("jobs").append(b);
+ }
+ detail(jobs.find(j=>j.id===selected));
+}
+for(const [key,name] of Object.entries(filters)){
+ const b=el("button"),glyph=el("span","glyph "+key);
+ glyph.append(icon(key));b.append(glyph,el("span","name",name),el("b"));
+ b.dataset.filter=key;b.onclick=()=>{filter=key;display()};$("metrics").append(b);
+}
+$("project").append(icon("repo"),el("span","",data.project));
+$("mode").append(icon(data.sample?"box":"lock"),data.sample?"Sample data":data.details?"Private notes":"Local snapshot");
+$("stamp").append(icon("clock"),"Snapshot · "+stamp(data.generated));
+$("footer").textContent=data.sample?"Fictional jobs for exploring Fourline. Commands are examples. This file cannot run jobs or approvals.":
+ "Read-only snapshot · Run fourline board "+(data.details?"--details ":"")+"--open to refresh. "+(data.details?"Contains private role summaries. ":"")+"Check the latest job state before approving.";
+$("theme").append(icon("moon"));
+$("theme").onclick=()=>{
+ const dark=document.documentElement.dataset.theme!=="dark";
+ document.documentElement.dataset.theme=dark?"dark":"light";$("theme").setAttribute("aria-pressed",String(dark));
+ $("theme").replaceChildren(icon(dark?"sun":"moon"));
+};
+$("searchBox").prepend(icon("search"));$("search").oninput=display;display();
+</script>
+</body>
+</html>
