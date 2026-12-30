@@ -58,6 +58,11 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm test
+      - name: Verify isolation in a disposable Linux container
+        if: runner.os == 'Linux' && matrix.node == '24'
+        run: |
+          docker pull node:24-bookworm-slim
+          node --test spec/docker.live.mjs
       - name: Exercise all four approvals and a failing check
         run: npm run demo
       - name: Verify the packaged CLI in a separate repository
