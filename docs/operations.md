@@ -9,6 +9,9 @@ Run commands inside the application checkout. Use `fourline -C /path/to/repo COM
 | `fourline demo` | Run the isolated offline exercise. Use `--dir` to select a new folder outside any existing Git repository. |
 | `fourline init --profile auto --provider manual --skills` | Create missing configuration and optional assistant instructions. Preserve existing files. |
 | `fourline doctor` | Verify a first commit, the configuration, check executables and presence of required API variables. No model calls or builds. |
+| `fourline usage [ID] --json` | Report tokens, reported and estimated USD, missing measurements and limits. |
+| `fourline budget ID --tokens 200000 --usd 5` | Set or raise limits for this job without starting another model call. |
+| `fourline ci ID --run 123456789` | Analyze a failed workflow at the same revision. Use `--log FILE` for other CI services or `--from JOB` for a committed parent. |
 | `fourline new ID "task"` | Snapshot local settings and create a worktree from the committed revision. Use `--file brief.md` instead of inline text. |
 | `fourline sync --issue 42` | Import a single open GitHub issue as `gh-42`. |
 | `fourline refresh gh-42` | Start a new revision for changed issue requirements. Preserve the old job. |
@@ -29,6 +32,8 @@ Run commands inside the application checkout. Use `fourline -C /path/to/repo COM
 | `fourline pr ID` | Push the reviewed commit to the GitHub origin and open a draft PR. |
 
 Job IDs use lowercase letters, digits and hyphens, up to 48 characters, starting with a letter or digit. Choose a new ID for a different source revision. An exit code of zero can mean a job is paused for input. Inspect its actual status before continuing an automated workflow.
+
+See [runner controls](runner-controls.md) for the version 2 settings, spending limits, Docker prerequisites and CI repair examples.
 
 ## GitHub issue workflow
 
@@ -82,7 +87,7 @@ The adapter supports a single matching fetch and push URL on `github.com` using 
 
 ## Settings and limits
 
-- `checks` is a nonempty array of argument arrays. Every command starts in the job worktree. No shell is requested. Avoid pipe operators, inline secrets and shell wrappers. Use a reviewed project script if the build needs several steps. A nonzero exit stops the sequence.
+- `checks` is a nonempty array of argument arrays. By default commands start in the job worktree. [Docker mode](runner-controls.md) runs them in a temporary copy with networking disabled. No shell is requested. Avoid pipe operators, inline secrets and shell wrappers. Use a reviewed project script if the build needs several steps. A nonzero exit stops the sequence.
 - `timeoutSeconds` is a per-process or request timeout between 1 and 7,200. It is not a full-job deadline. Provider CLIs and projects can spawn subprocesses. Cancel or isolate external resources separately.
 - `maxRepairs` is an automatic retry limit from zero to five. An operator can explicitly request an additional revision.
 - `protected` blocks edits matching the listed patterns. `protectExisting` protects matching paths that already existed in the base commit and permits new files. `securityGlobs` routes matching changes to the security reviewer. Patterns match the whole slash-separated path without case sensitivity. An asterisk can match slashes. Use `?` for a single character and `[a-z]` or `[!0-9]` for character sets.
