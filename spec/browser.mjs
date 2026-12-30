@@ -35,8 +35,16 @@ window.addEventListener("load",()=>{
  check(!count(".job"),"empty result");
  one(".reset").click();
  check(count(".job")===6,"reset");
+ input.value="cHeCkOuT.cs";input.dispatchEvent(new Event("input"));
+ check(count(".job")===1 && one(".job .mono").textContent==="#148","changed file search");
+ input.value="tests/orders/";input.dispatchEvent(new Event("input"));
+ check(count(".job")===1 && one(".job .mono").textContent==="#148","changed directory search");
+ input.value="simultaneous requests";input.dispatchEvent(new Event("input"));
+ check(!count(".job"),"do not search private notes");
+ input.value="";input.dispatchEvent(new Event("input"));
+ check(count(".job")===6,"clear search");
  input.value="#146";input.dispatchEvent(new Event("input"));
- check(count(".job")===1,"issue search");
+ check(count(".job")===1 && one(".job .mono").textContent==="#146","issue without changed paths");
  fit();
  document.documentElement.dataset.test="passed";
 });
