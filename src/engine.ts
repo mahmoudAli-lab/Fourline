@@ -1,6 +1,7 @@
+import { checkBudget } from "./usage.js";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { atomic, duration, git, locked, now, read, stat } from "./core.js";
+import { atomic, duration, git, locked, message, now, read, stat } from "./core.js";
 import {
   gates,
   member,
@@ -16,7 +17,7 @@ import {
   type Role,
 } from "./model.js";
 import { jobId, Project, validate } from "./project.js";
-import { invoke, parse, prompt, type Invoke } from "./providers.js";
+import { apiSettings, invoke, parse, prompt, type Invoke } from "./providers.js";
 import {
   checkIdentity,
   checkRequestedModels,
@@ -39,25 +40,31 @@ export async function create(
   previousConfig?: Config,
 ): Promise<Job> {
   jobId(id);
-  requireThat(task.trim() && task.length <= 16000, "Supply a nonempty task up to 16,000 characters.");
+  requireThat(
+    task.trim() && task.length <= 16000,
+    "Supply a nonempty task up to 16,000 characters.",
+  );
   const config = previousConfig ?? project.snapshot(opts);
   checkRequestedModels(config);
   return locked(project.lock(id), () => {
     const folder = project.files(id);
     requireThat(!stat(folder), "Job " + id + " exists. Choose another ID or resume it.");
-    const base = git(project.root, "rev-parse", "--verify", "HEAD");
+    const base = opts.ci?.commit ?? git(project.root, "rev-parse", "--verify", "HEAD");
     const include = [...new Set(opts.include)];
     for (const file of include) {
       safePath(project.root, file);
-      git(project.root, "--literal-pathspecs", "ls-files", "--error-unmatch", "--", file);
+      requireThat(
+        git(project.root, "--literal-pathspecs", "ls-tree", "-z", base, "--", file),
+        "Expected a tracked source at " + file,
+      );
     }
     const job: Job = {
-      version: 1,
+      version: opts.ci ? 2 : config.version,
       id,
       request: opts.issue ? task : task.trim(),
       include,
       base,
-      baseBranch: git(project.root, "branch", "--show-current"),
+      baseBranch: opts.ci?.branch ?? git(project.root, "branch", "--show-current"),
       tree: git(project.root, "rev-parse", base + "^{tree}"),
       worktree: join(project.trees, id),
       branch: "fourline/" + id,
@@ -66,6 +73,7 @@ export async function create(
       created: now(),
       updated: now(),
       config,
+      ci: opts.ci,
       issue: opts.issue,
       issueDigest: opts.issueDigest,
       revises: opts.revises,
@@ -115,7 +123,11 @@ function ready(project: Project, job: Job) {
 function advance(project: Project, job: Job, role: Role, data: Output, edits?: unknown[]) {
   if (role === "intake") {
     job.stage =
-      data.decision === "accept" ? "story" : data.decision === "clarify" ? "needs-info" : "declined";
+      data.decision === "accept"
+        ? "story"
+        : data.decision === "clarify"
+          ? "needs-info"
+          : "declined";
   } else if (role === "story" || role === "plan") {
     job.stage = role === "story" ? "approve-story" : "approve-plan";
   } else if (member(writers, role)) {
@@ -127,7 +139,8 @@ function advance(project: Project, job: Job, role: Role, data: Output, edits?: u
     else if (role === "repair" && previous === job.tree) {
       job.stage = "blocked";
       job.findings.push(data.summary);
-    } else ready(project, job);
+    } else if (role === "repair" && job.ci && job.round === 1) job.stage = "tests";
+    else ready(project, job);
   } else if (member(reviewers, role)) {
     if (data.verdict === "changes") job.findings.push(role + ": " + data.summary);
     const next = job.reviewers.indexOf(role) + 1;
@@ -137,7 +150,13 @@ function advance(project: Project, job: Job, role: Role, data: Output, edits?: u
     else job.stage = "approve-commit";
   }
 }
-async function runRole(project: Project, job: Job, role: Role, response?: string, fixture?: Invoke) {
+async function runRole(
+  project: Project,
+  job: Job,
+  role: Role,
+  response?: string,
+  fixture?: Invoke,
+) {
   const folder = project.files(job.id),
     file = join(folder, "prompt.md"),
     message = prompt(job, role);
@@ -159,11 +178,30 @@ async function runRole(project: Project, job: Job, role: Role, response?: string
       project.save(job);
       return false;
     }
+    // Persist an in-flight call before a potentially billable operation.
+    // If response validation fails, the attempt still counts on the next run.
+    if (!fixture) {
+      const model =
+        provider === "openai" || provider === "anthropic"
+          ? apiSettings(provider, member(reviewers, role) ? job.config.reviewModel : undefined)
+              .model
+          : undefined;
+      checkBudget(job, provider, model);
+      event(job, "provider-attempt", { provider, target: role, round: job.round });
+      project.save(job);
+    }
     const start = performance.now();
     const result = await (fixture ?? invoke)(job, role, message);
     raw = result.raw;
     usage = { ...result.usage, seconds: duration(start) };
     if (fixture) provider = "demo";
+    else {
+      Object.assign(job.history.at(-1)!, usage);
+      project.save(job);
+      if (result.error) throw new Error(result.error);
+      // The completed role replaces this entry in the next atomic save.
+      job.history.pop();
+    }
   }
   verify(job);
   checkIdentity(job, role, provider, usage.model);
@@ -188,7 +226,22 @@ async function runRole(project: Project, job: Job, role: Role, response?: string
   return true;
 }
 function gate(project: Project, job: Job) {
-  job.findings = runChecks(project, job);
+  try {
+    job.findings = runChecks(project, job);
+  } catch (error) {
+    if (!job.config.execution) throw error;
+    job.stage = "blocked";
+    job.lastLog = join(project.files(job.id), "checks-" + job.round + ".log");
+    atomic(job.lastLog, message(error) + "\n");
+    job.findings = [
+      "Docker verification stopped. Inspect the check log, fix the environment and use fourline recheck " +
+        job.id +
+        ".",
+    ];
+    event(job, "checks", { passed: false, tree: job.tree, commands: job.checkSummary });
+    project.save(job);
+    return;
+  }
   event(job, "checks", {
     passed: !job.findings.length,
     tree: job.tree,
@@ -201,7 +254,10 @@ function gate(project: Project, job: Job) {
     job.reviewers = ["review"];
     if (intake.risk !== "low" || touched.some((n) => matches(n, job.config.securityGlobs)))
       job.reviewers.push("security");
-    if (intake.area !== "backend" || touched.some((n) => /\.(tsx|jsx|vue|html|svelte|razor)$/i.test(n)))
+    if (
+      intake.area !== "backend" ||
+      touched.some((n) => /\.(tsx|jsx|vue|html|svelte|razor)$/i.test(n))
+    )
       job.reviewers.push("accessibility");
     job.stage = "review";
     job.verifiedTree = job.tree;
@@ -215,9 +271,12 @@ function approve(project: Project, job: Job, step: string) {
   );
   const root = verify(job);
   if (step === "story") job.stage = "plan";
-  else if (step === "plan")
-    job.stage = job.outputs.intake?.area === "frontend" ? "frontend" : "backend";
-  else if (step === "checks") {
+  else if (step === "plan") {
+    if (job.ci) {
+      job.findings = [job.request];
+      job.stage = "repair";
+    } else job.stage = job.outputs.intake?.area === "frontend" ? "frontend" : "backend";
+  } else if (step === "checks") {
     job.authorizedTree = job.tree;
     job.stage = "checks";
   } else if (step === "commit") {
@@ -287,7 +346,10 @@ export function operate(
       project.save(job);
     }
     let response = opts.response;
-    requireThat(response === undefined || job.waiting, "No pending manual prompt. Run the job first.");
+    requireThat(
+      response === undefined || job.waiting,
+      "No pending manual prompt. Run the job first.",
+    );
     while (job.stage === "checks" || member(roles, job.stage)) {
       verify(job);
       if (job.stage === "checks") gate(project, job);

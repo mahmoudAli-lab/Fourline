@@ -1,3 +1,4 @@
+import { budgetStatus, paused, usageFor } from "./usage.js";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,6 +13,7 @@ export function hint(job: Job) {
   if (job.replacedBy) return "fourline show " + job.replacedBy;
   if (job.issueState === "changed") return "fourline refresh " + id;
   if (job.issueState) return "fourline sync --issue " + job.issue;
+  if (paused(job)) return "fourline usage " + id;
   if (job.waiting) return "fourline respond " + id + " reply.txt";
   if (Object.hasOwn(gates, stage))
     return "fourline approve " + id + " " + gates[stage as keyof typeof gates];
@@ -31,6 +33,7 @@ export function brief(job: Job, details = false) {
       if (role === "review" && doc.planChanges) notes.planChanges = doc.planChanges;
     }
   }
+  const { total } = usageFor([job]);
   const events = job.history.map(
     ({
       at,
@@ -60,6 +63,10 @@ export function brief(job: Job, details = false) {
     issueState: job.issueState,
     replacedBy: job.replacedBy,
     independentReview: job.config.independentReview ?? false,
+    execution: job.config.execution?.type ?? "host",
+    usage: { ...total, ...budgetStatus(job, total) },
+    budgetPause: paused(job),
+    ci: job.ci ? { run: job.ci.run, categories: job.ci.categories } : undefined,
     round,
     branch,
     base,

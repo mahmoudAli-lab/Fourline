@@ -5,11 +5,14 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { clean, json, message, read, root } from "./core.js";
 import { board, brief, hint } from "./dashboard.js";
+import { ciJob } from "./ci.js";
 import { demo } from "./demo.js";
 import { create, operate, switchProvider } from "./engine.js";
 import { issueWarning } from "./issues.js";
 import { publish, refresh, sync } from "./github.js";
 import { member, providers, requireThat, roles, type Job } from "./model.js";
+import { paused, budgetStatus, raiseBudget, usageReport, usageText } from "./usage.js";
+import { isolationLabel } from "./isolation.js";
 import { jobId, profiles, Project } from "./project.js";
 
 const commands: Record<string, [string, number, number, string]> = {
@@ -34,6 +37,12 @@ const commands: Record<string, [string, number, number, string]> = {
     0,
     "issue label limit include provider reviewer independent-review review-model",
   ],
+  ci: [
+    "ID (--run NUMBER | --log FILE) [--from JOB] [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID]",
+    1,
+    1,
+    "run log from include provider reviewer independent-review review-model",
+  ],
   run: ["(ID ... | --all) [--jobs 1..8]  Resume until a human decision", 0, Infinity, "all jobs"],
   respond: ["ID FILE  Supply the pending manual reply", 2, 2, ""],
   use: ["ID PROVIDER [--role ROLE]  Route pending work", 2, 2, "role"],
@@ -41,6 +50,8 @@ const commands: Record<string, [string, number, number, string]> = {
   feedback: ["ID NOTE  Clarify or request a revision", 2, 2, ""],
   recheck: ["ID  Request another check after fixing the environment", 1, 1, ""],
   show: ["ID  Show the decision and artifact paths", 1, 1, ""],
+  usage: ["[ID] [--json]  Show provider calls, tokens and cost by role", 0, 1, "json"],
+  budget: ["ID [--tokens N] [--usd N]  Set or raise limits without resuming", 1, 1, "tokens usd"],
   status: ["[--json]  List local jobs", 0, 0, "json"],
   board: [
     "[--output FILE.html] [--open] [--sample | --details]  Create an offline dashboard",
@@ -73,6 +84,11 @@ function describe(project: Project, j: Job) {
       "Independent review required" +
         (j.config.reviewModel ? " · " + j.config.reviewModel : " · separate model families"),
     );
+  if (j.config.usage) {
+    const { reason } = budgetStatus(j);
+    out("Usage      fourline usage " + j.id + (reason ? " · " + reason : ""));
+  }
+  if (j.ci) out(j.request + "\nTarget branch   " + (j.baseBranch || "detached HEAD"));
   if (j.revises) out("Revises    " + j.revises + " (previous work preserved)");
   const warning = issueWarning(project, j);
   if (warning) {
@@ -81,7 +97,11 @@ function describe(project: Project, j: Job) {
     return;
   }
   if (j.waiting)
-    out("Send " + join(folder, "prompt.md") + " to your assistant. Save only its answer as reply.txt.");
+    out(
+      "Send " +
+        join(folder, "prompt.md") +
+        " to your assistant. Save only its answer as reply.txt.",
+    );
   if (j.lastLog) out("Check log  " + j.lastLog);
   if (j.findings.length) out(j.findings.join("\n"));
   if (["approve-story", "approve-plan", "needs-info", "declined"].includes(j.stage)) {
@@ -93,18 +113,26 @@ function describe(project: Project, j: Job) {
   if (j.stage === "approve-checks") {
     out("Inspect " + join(folder, "changes.patch") + " before running these commands:");
     for (const args of j.config.checks) out("  " + JSON.stringify(args));
-    out("Approval executes project code locally. Only approve trusted changes.");
+    out(
+      j.config.execution
+        ? isolationLabel(j.config.execution)
+        : "Approval executes project code locally. Only approve trusted changes.",
+    );
   }
   if (["approve-commit", "committed", "published"].includes(j.stage))
     out(
-      "Review     " + join(folder, "pull-request.md") + "\nDiff       " + join(folder, "changes.patch"),
+      "Review     " +
+        join(folder, "pull-request.md") +
+        "\nDiff       " +
+        join(folder, "changes.patch"),
     );
   if (j.stage === "approve-commit")
     out("Approving creates a local Git commit. Publishing is a separate action.");
   if (j.stage === "committed") out("Commit     " + j.commit!.slice(0, 12) + " (local only)");
   out("Next       " + hint(j));
 }
-const failed = (job: Job) => !!job.issueState || ["blocked", "declined"].includes(job.stage);
+const failed = (job: Job) =>
+  !!job.issueState || !!paused(job) || ["blocked", "declined"].includes(job.stage);
 async function runMany(project: Project, names: string[], all: boolean, jobs: number) {
   requireThat(
     all !== Boolean(names.length) && Number.isInteger(jobs) && jobs >= 1 && jobs <= 8,
@@ -170,7 +198,12 @@ async function main() {
       file: str,
       issue: str,
       label: str,
+      run: str,
+      log: str,
+      from: str,
       limit: str,
+      tokens: str,
+      usd: str,
       all: flag,
       jobs: str,
       role: str,
@@ -259,12 +292,29 @@ async function main() {
       for (const j of jobs) describe(p, j);
       return Number(jobs.some((j) => j.issueState));
     }
+    case "ci":
+      describe(p, await ciJob(p, id, { ...options, run: v.run, log: v.log, from: v.from }));
+      return 0;
     case "run":
       return runMany(p, args, !!v.all, Number(v.jobs ?? 1));
     case "use":
       requireThat(member(providers, value), "Invalid provider.");
       describe(p, await switchProvider(p, id, value, v.role));
       return 0;
+    case "budget":
+      await raiseBudget(
+        p,
+        id,
+        v.tokens === undefined ? undefined : Number(v.tokens),
+        v.usd === undefined ? undefined : Number(v.usd),
+      );
+    // fall through to display the new limits
+    case "usage": {
+      const report = usageReport(id ? [p.read(id)] : p.list());
+      if (v.json) process.stdout.write(json(report));
+      else console.log(usageText(report));
+      return 0;
+    }
     case "status": {
       const jobs = p.list();
       if (v.json) process.stdout.write(json(jobs.map((j) => brief(j))));
@@ -273,11 +323,13 @@ async function main() {
         for (const j of jobs)
           console.log(
             j.id.padEnd(20),
-            (j.issueState
-              ? "issue-" + j.issueState
-              : j.waiting
-                ? "reply-" + j.waiting
-                : j.stage
+            (paused(j)
+              ? "budget-paused"
+              : j.issueState
+                ? "issue-" + j.issueState
+                : j.waiting
+                  ? "reply-" + j.waiting
+                  : j.stage
             ).padEnd(20),
             clean(j.request.split("\n")[0].slice(0, 72)),
           );
