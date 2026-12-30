@@ -46,7 +46,10 @@ const responses: Partial<Record<Role, unknown>> = {
     planChanges: "The repair completed the planned comparison. No extra scope.",
     verdict: "pass",
   },
-  security: { summary: "Only a comparison changed. No new data access or logging.", verdict: "pass" },
+  security: {
+    summary: "Only a comparison changed. No new data access or logging.",
+    verdict: "pass",
+  },
 };
 const fixture: Invoke = (_job, role) => {
   const reply = responses[role];
@@ -114,9 +117,26 @@ export async function demo(dir?: string) {
     console.log(
       "  " + (step ?? "start").padEnd(8) + " -> " + job.stage.padEnd(17) + " round " + job.round,
     );
+    if (step === "checks") {
+      const result = job.history.findLast((event) => event.action === "checks");
+      if (result?.passed === false && job.stage === "approve-checks")
+        console.log("  FAIL     At 5,000 cents the shopper paid 450. Recheck the repaired patch.");
+      if (result?.passed === true)
+        console.log(
+          "  PASS     Below, at and above the threshold. Review the tested tree " +
+            job.verifiedTree?.slice(0, 10) +
+            ".",
+        );
+    }
   }
+  const attempts = job.history.filter((event) => event.action === "checks");
   requireThat(
-    job.stage === "committed" && job.round === 2,
+    job.stage === "committed" &&
+      job.round === 2 &&
+      attempts.length === 2 &&
+      attempts[0]?.passed === false &&
+      attempts[1]?.passed === true &&
+      attempts[1]?.tree === job.verifiedTree,
     "Demo did not complete as expected. Inspect the check logs.",
   );
   return { job, project };
