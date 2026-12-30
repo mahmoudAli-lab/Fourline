@@ -6,6 +6,13 @@
 
 [Start here](#start-with-one-skill) · [12 skills](docs/skills.md) · [Install the CLI](#install-the-optional-runner) · [Releases](https://github.com/mahmoudAli-lab/Fourline/releases) · [Dashboard](#explore-the-dashboard) · [Security](SECURITY.md) · [MIT](LICENSE)
 
+| What you want to do | Start here |
+| --- | --- |
+| Try a real failing test and repair without a model account | [Run the offline demo](#try-a-real-git-workflow-offline) |
+| Use your current assistant with no application dependency | [Install one skill](#start-with-one-skill) |
+| Keep approvals, checks and review history in Git worktrees | [Set up the CLI](#install-the-optional-runner) |
+| Isolate checks, track spend or investigate a failed pipeline | [Source build controls](docs/runner-controls.md) |
+
 ## Start with one skill
 
 **No runner required.** Pick one installation method. Use a project you trust. Your project still needs its usual tools to build and run tests.
@@ -197,6 +204,18 @@ Fourline checks that the reviewer comes from another model family. For two model
 
 **Catch changes to a GitHub issue.** For imported jobs, the CLI checks the title and body before accepting approvals and publishing. If they change, use `fourline show gh-42` to locate the private diff. After reading it, use `fourline refresh gh-42` to start a new revision with fresh approvals. The previous branch and edits stay intact. See [issue recovery](docs/operations.md#when-a-github-issue-changes).
 
+### Check isolation, usage and CI repairs in the source build
+
+Run `npm ci` in this checkout and use the built CLI. The stable v0.4.0 download predates these controls. See [setup, examples and limits](docs/runner-controls.md).
+
+| Task | How to start |
+| --- | --- |
+| Keep project checks off the host | Select Docker in the version 2 configuration. Run `fourline doctor` to verify the local image. |
+| See which roles consume tokens | Run `fourline usage` for the project or `fourline usage dates --json` for one job. The dashboard separates reported and estimated cost. |
+| Investigate CI | Run `fourline ci fix-tests --run 123456789 --include src/orders.ts` on the failed revision, or pass `--log ../failure.txt`. Inspect the brief before `fourline run fix-tests`. |
+
+A repair gets its own worktree. You still approve the story, plan, checks and local commit. A budget stops the next automatic call after the limit is reached. A single call can exceed that limit.
+
 ## Repository map
 
 ```text
@@ -209,6 +228,9 @@ src/
   providers.ts        Shared prompt and response protocol
   workspace.ts        Worktrees, path policy and literal edits
   checks.ts           Checks, logs and PR summaries
+  isolation.ts        Docker check sessions and staging
+  usage.ts            Provider usage reports, pricing and budgets
+  ci.ts               Failure analysis and linked repair jobs
   github.ts           Issue import, revisions and draft pull requests
   issues.ts           Live issue checks and private comparisons
   review.ts           Reviewer separation and review evidence
@@ -225,7 +247,7 @@ package.json          npm command, build and test scripts
 
 In guided mode, the host controls permissions and data sharing. Skill instructions cannot enforce approvals or isolate untrusted code. Review proposed edits, commands and host settings.
 
-Checks run project code with your account’s permissions. A Git worktree separates files and branches. It does not sandbox commands or isolate secrets. Use trusted repositories, review every command and diff, and isolate sensitive work in a disposable development environment. The [security guide](SECURITY.md) explains what each provider sees and where data is stored.
+Default host checks run project code with your account’s permissions. Docker mode isolates check commands only. A Git worktree separates files and branches. It does not sandbox commands or isolate secrets. Use trusted repositories, review every command and diff, and isolate sensitive work in a disposable development environment. The [security guide](SECURITY.md) explains what each provider sees and where data is stored.
 
 ## Origins and contributions
 

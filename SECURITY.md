@@ -15,6 +15,16 @@ Fourline is a local development tool for trusted projects. Start with its offlin
 - Approval to run tests executes project-controlled code, including changes to scripts or dependencies. Inspect the patch and commands first. Common provider and cloud credential variables are removed for the checks, but local files, credential stores and other environment variables can remain accessible.
 - The local operator owns the job JSON, policy and approvals. This is a workflow aid. For independent enforcement use protected branches, required CI, code owners and organizational controls. Never grant untrusted issues or pull requests unrestricted access to an authenticated runner.
 
+## Runner controls in the source build
+
+The version 2 configuration enables optional [Docker isolation and spending limits](docs/runner-controls.md). Keep the runner version consistent across machines. Check which executable is in use before resuming a job.
+
+Docker applies to approved project checks only. The runner exports the allowed staged files to a private temporary directory and mounts that export read-only. A non-root container works in memory with networking disabled and limited CPU, memory and processes. It shares the Docker host's kernel. Trust the image, daemon, host, Git configuration and filters. Keep secrets out of the repository and image. Review all commands and output. A hard shutdown may require cleaning up a temporary directory or container after verifying ownership.
+
+CI analysis treats log text as untrusted. It extracts fixed categories, code identifiers and references to explicitly included files. Check provenance yourself for local logs. GitHub run imports require matching commit IDs and read access to the selected run. The runner never executes log contents. Model-generated repairs still require all four decisions.
+
+Usage reports disclose provider activity and may include model names. Protect them like job metadata. Limits are per job and evaluated between calls. Use provider-side controls to manage actual billing.
+
 ## Data flow
 
 Manual mode writes a local prompt. Direct API modes send the prompt, which may contain the task, selected source code, project context, file names, test command arguments, prior decisions and a diff. The default omits raw failed check output from the repair prompt. CLI providers can gather additional context. Review any uploaded files and restrict access to job directories. Keep secrets out of all prompts, configs and logs. Apply your organization’s data residency, model approval and retention rules.

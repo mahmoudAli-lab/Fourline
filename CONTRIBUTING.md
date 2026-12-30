@@ -43,3 +43,12 @@ The tests create disposable Git repositories and simulate remote interfaces. No 
 - Preserve the approval boundaries, handle invalid responses explicitly, and test that the original application checkout stays unchanged.
 
 Do not submit real customer source, tokens or local job logs. See [SECURITY.md](SECURITY.md) for private reporting.
+
+## Maintainer review
+
+The [product and engineering review](docs/assessment.md) lists reproducible workflow findings, proposed code boundaries and acceptance tests. The optional [Docker integration tests](spec/docker.live.mjs) require an accessible Linux Docker daemon. Run them after building the CLI.
+
+```sh
+docker pull node:24-bookworm-slim
+node --test spec/docker.live.mjs
+```
