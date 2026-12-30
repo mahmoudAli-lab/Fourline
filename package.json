@@ -1,14 +1,16 @@
 {
   "name": "@mahmoudali-lab/fourline",
   "version": "0.4.0",
-  "description": "Take a software change through four human decisions in an isolated Git worktree.",
+  "description": "Approval gates for AI-written code with local Git worktrees and review evidence.",
   "repository": "github:mahmoudAli-lab/Fourline",
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22.14.0" },
   "bin": { "fourline": "./dist/cli.js" },
-  "files": ["dist/*.js", "assets", "skills", "docs", "examples", ".claude-plugin", "SECURITY.md"],
+  "files": ["dist/*.js", "assets", "!assets/fourline-demo.gif", "skills", "docs", "examples", ".claude-plugin", "SECURITY.md"],
   "scripts": {
+    "pack:npm": "node pack-npm.mjs",
+    "test:npm": "node spec/public-npm.mjs",
     "build": "tsc -p tsconfig.json",
     "prepare": "npm run build",
     "test": "npm run build && node --test --test-concurrency=2 \"spec/*.test.mjs\"",
