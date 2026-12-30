@@ -39,13 +39,19 @@
           "at": "2026-12-28T13:39:03+00:00",
           "action": "intake",
           "provider": "claude",
-          "seconds": 8
+          "seconds": 8,
+          "input_tokens": 500,
+          "output_tokens": 120,
+          "total_cost_usd": 0.01
         },
         {
           "at": "2026-12-28T13:39:45+00:00",
           "action": "story",
           "provider": "claude",
-          "seconds": 9
+          "seconds": 9,
+          "input_tokens": 580,
+          "output_tokens": 150,
+          "total_cost_usd": 0.01
         },
         {
           "at": "2026-12-28T13:40:27+00:00",
@@ -55,7 +61,10 @@
           "at": "2026-12-28T13:41:09+00:00",
           "action": "plan",
           "provider": "claude",
-          "seconds": 11
+          "seconds": 11,
+          "input_tokens": 660,
+          "output_tokens": 180,
+          "total_cost_usd": 0.01
         },
         {
           "at": "2026-12-28T13:41:51+00:00",
@@ -65,13 +74,19 @@
           "at": "2026-12-28T13:42:33+00:00",
           "action": "backend",
           "provider": "claude",
-          "seconds": 13
+          "seconds": 13,
+          "input_tokens": 740,
+          "output_tokens": 210,
+          "total_cost_usd": 0.01
         },
         {
           "at": "2026-12-28T13:43:15+00:00",
           "action": "tests",
           "provider": "claude",
-          "seconds": 14
+          "seconds": 14,
+          "input_tokens": 820,
+          "output_tokens": 240,
+          "total_cost_usd": 0.01
         },
         {
           "at": "2026-12-28T13:43:57+00:00",
@@ -87,7 +102,10 @@
           "at": "2026-12-28T13:45:21+00:00",
           "action": "repair",
           "provider": "claude",
-          "seconds": 17
+          "seconds": 17,
+          "input_tokens": 900,
+          "output_tokens": 270,
+          "total_cost_usd": 0.01
         },
         {
           "at": "2026-12-28T13:46:03+00:00",
@@ -103,15 +121,31 @@
           "at": "2026-12-28T13:47:27+00:00",
           "action": "review",
           "provider": "codex",
-          "seconds": 20
+          "seconds": 20,
+          "input_tokens": 980,
+          "output_tokens": 300
         },
         {
           "at": "2026-12-28T13:48:09+00:00",
           "action": "security",
           "provider": "codex",
-          "seconds": 21
+          "seconds": 21,
+          "input_tokens": 1060,
+          "output_tokens": 330
         }
-      ]
+      ],
+      "execution": "docker",
+      "usage": {
+        "calls": 8,
+        "inputTokens": 6240,
+        "outputTokens": 1800,
+        "totalTokens": 8040,
+        "reportedUsd": 0.06,
+        "estimatedUsd": 0.02,
+        "knownUsd": 0.08,
+        "maxUsd": 0.25,
+        "maxTokens": 12000
+      }
     },
     {
       "id": "cart-badge",
