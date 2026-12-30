@@ -1,3 +1,4 @@
+import { checkRequestedModels, validateReview } from "./review.js";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -11,6 +12,8 @@ import {
   requireThat,
   type Config,
   type Job,
+  type LogEvent,
+  type Options,
   type Provider,
 } from "./model.js";
 
@@ -26,7 +29,7 @@ const argv = (value: unknown) =>
   Array.isArray(value) &&
   value.length > 0 &&
   value.every((s) => typeof s === "string" && s.trim() && !s.includes("\0"));
-export function validate(cfg: unknown): asserts cfg is Config {
+function validateConfig(cfg: unknown): asserts cfg is Config {
   requireThat(isObject(cfg) && cfg.version === 1, "Expected a version 1 Fourline configuration.");
   requireThat(member(providers, cfg.provider), "Invalid provider.");
   requireThat(
@@ -67,6 +70,11 @@ export function validate(cfg: unknown): asserts cfg is Config {
     typeof cfg.context === "string" && cfg.context.length <= 16000,
     "Provide .fourline/context.md with at most 16,000 characters.",
   );
+}
+
+export function validate(cfg: unknown, history: LogEvent[] = []): asserts cfg is Config {
+  validateConfig(cfg);
+  validateReview(cfg, history);
 }
 
 const checks: Record<string, string[][]> = {
@@ -181,7 +189,7 @@ export class Project {
     if (!JSON.parse(read(join(this.folder, "config.json")))?.checks?.length)
       console.log("No checks selected. Add your build and test commands to .fourline/config.json.");
   }
-  snapshot(provider?: Provider, reviewer?: Provider): Config {
+  snapshot({ provider, reviewer, independentReview, reviewModel }: Options = {}): Config {
     const file = join(this.folder, "config.json"),
       context = join(this.folder, "context.md");
     requireThat(existsSync(file), "Run fourline init first.");
@@ -192,6 +200,8 @@ export class Project {
     const cfg: unknown = JSON.parse(read(file));
     requireThat(isObject(cfg), "Expected a configuration object.");
     if (provider) cfg.provider = provider;
+    if (independentReview || reviewModel !== undefined) cfg.independentReview = true;
+    if (reviewModel !== undefined) cfg.reviewModel = reviewModel;
     if (cfg.roleProviders === undefined) cfg.roleProviders = {};
     if (reviewer && isObject(cfg.roleProviders))
       for (const r of reviewers) cfg.roleProviders[r] = reviewer;
@@ -201,6 +211,9 @@ export class Project {
   }
   doctor() {
     const cfg = this.snapshot();
+    checkRequestedModels(cfg);
+    if (cfg.independentReview)
+      console.log("Independent review required", cfg.reviewModel ?? "across model families");
     console.log(
       "Project",
       this.root,
@@ -247,7 +260,7 @@ export class Project {
       job.version === 1 && job.id === id && job.branch === "fourline/" + id,
       "Invalid saved job.",
     );
-    validate(job.config);
+    validate(job.config, job.history);
     return job;
   }
   list() {

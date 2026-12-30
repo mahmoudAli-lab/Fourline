@@ -1,29 +1,7 @@
 import assert from "node:assert/strict";
 import { realpathSync, statSync } from "node:fs";
-import { delimiter, join } from "node:path";
 import test from "node:test";
-import { intake, pass, read, repo, write } from "./support.mjs";
-
-function offline(p, data) {
-  // Ensure even hosts with the real provider CLIs installed use the test doubles.
-  for (const name of ["gh", "claude", "codex"]) {
-    write(join(p.space, name + (process.platform === "win32" ? ".exe" : "")), "");
-  }
-  const fixture = new URL("./fixtures/offline.mjs", import.meta.url);
-  Object.assign(p.env, {
-    PATH: p.space + delimiter + p.env.PATH,
-    NODE_OPTIONS: "--import=" + fixture.href,
-    FIXTURE_TRACE: join(p.space, "calls.jsonl"),
-    FIXTURE_DATA: join(p.space, "fixture.json"),
-  });
-  write(p.env.FIXTURE_TRACE, "");
-  write(p.env.FIXTURE_DATA, data);
-  return () =>
-    read(p.env.FIXTURE_TRACE)
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
-}
+import { intake, offline, pass, read, repo, write } from "./support.mjs";
 
 test("coding CLI adapters use restricted tools, stdin and the isolated worktree", (t) => {
   const p = repo(t, { roleProviders: { story: "claude" } });

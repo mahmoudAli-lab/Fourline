@@ -182,6 +182,21 @@ fourline status
 fourline board --open
 ```
 
+### Approval safeguards in the source build
+
+These features are available in this checkout. The published v0.4.0 package predates them.
+
+**Require another model to review the code.** To build with Claude Code and require Codex review, start a new job with both CLIs authenticated.
+
+```sh
+fourline new reminders "Prevent duplicate reminder emails on retry" --provider claude --reviewer codex --independent-review
+fourline run reminders
+```
+
+Fourline checks that the reviewer comes from another model family. For two models on the same direct API, see [independent review](docs/providers.md#require-an-independent-reviewer). The existing manual workflow remains available.
+
+**Catch changes to a GitHub issue.** For imported jobs, the CLI checks the title and body before accepting approvals and publishing. If they change, use `fourline show gh-42` to locate the private diff. After reading it, use `fourline refresh gh-42` to start a new revision with fresh approvals. The previous branch and edits stay intact. See [issue recovery](docs/operations.md#when-a-github-issue-changes).
+
 ## Repository map
 
 ```text
@@ -194,7 +209,9 @@ src/
   providers.ts        Shared prompt and response protocol
   workspace.ts        Worktrees, path policy and literal edits
   checks.ts           Checks, logs and PR summaries
-  github.ts           Issue import and draft pull requests
+  github.ts           Issue import, revisions and draft pull requests
+  issues.ts           Live issue checks and private comparisons
+  review.ts           Reviewer separation and review evidence
   dashboard.ts        Private HTML snapshots
 assets/roles/         Ten focused role prompts
 examples/             .NET + React, FastAPI, Ollama and a sample brief

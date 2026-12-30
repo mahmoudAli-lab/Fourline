@@ -29,10 +29,13 @@ export type Stage =
   | "declined"
   | "blocked"
   | "committed"
+  | "superseded"
   | "published";
 export interface Config {
   version: 1;
   provider: Provider;
+  independentReview?: boolean;
+  reviewModel?: string;
   roleProviders: Partial<Record<Role, Provider>>;
   command?: string[];
   checks: string[][];
@@ -61,6 +64,8 @@ export interface LogEvent {
   at: string;
   action: string;
   provider?: string;
+  model?: string;
+  issueDigest?: string;
   passed?: boolean;
   commands?: Result[];
   seconds?: number;
@@ -92,6 +97,10 @@ export interface Job {
   config: Config;
   issue?: number;
   origin?: string;
+  issueDigest?: string;
+  issueState?: "changed" | "closed" | "unavailable";
+  revises?: string;
+  replacedBy?: string;
   outputs: Partial<Record<Role, Output>>;
   history: LogEvent[];
   feedback: string[];
@@ -109,7 +118,11 @@ export interface Job {
 export interface Options {
   provider?: Provider;
   reviewer?: Provider;
+  independentReview?: boolean;
+  reviewModel?: string;
   include?: string[];
+  issueDigest?: string;
+  revises?: string;
   issue?: number;
   origin?: string;
 }

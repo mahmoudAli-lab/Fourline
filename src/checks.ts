@@ -78,7 +78,12 @@ export function report(job: Job) {
   for (const c of job.checkSummary)
     lines.push("- Passed " + JSON.stringify(c.argv) + " (" + c.seconds + "s)");
   lines.push("", "## Review", "", "Risk assessed as **" + docs.intake!.risk + "**.", "");
-  for (const r of job.reviewers) lines.push("**" + r + "**", "", docs[r]!.summary, "");
+  if (job.config.independentReview) lines.push("Independent review required for this Git tree.", "");
+  for (const r of job.reviewers) {
+    const provider = job.history.findLast((e) => e.action === r)?.provider;
+    const label = job.config.independentReview ? r + " (" + provider + ")" : r;
+    lines.push("**" + label + "**", "", docs[r]!.summary, "");
+  }
   if (job.issue) lines.push("Closes #" + job.issue, "");
   return [
     ...lines,

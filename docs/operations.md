@@ -11,6 +11,7 @@ Run commands inside the application checkout. Use `fourline -C /path/to/repo COM
 | `fourline doctor` | Verify a first commit, the configuration, check executables and presence of required API variables. No model calls or builds. |
 | `fourline new ID "task"` | Snapshot local settings and create a worktree from the committed revision. Use `--file brief.md` instead of inline text. |
 | `fourline sync --issue 42` | Import a single open GitHub issue as `gh-42`. |
+| `fourline refresh gh-42` | Start a new revision for changed issue requirements. Preserve the old job. |
 | `fourline run ID` | Continue from the current stage to the next human decision, manual reply or terminal state. |
 | `fourline respond ID reply.txt` | Validate a manual response and continue. |
 | `fourline use ID manual --role review` | Route a single role to another tool. Omit `--role` to reset all remaining provider routing. Run the job again to apply. |
@@ -41,7 +42,29 @@ fourline sync --label factory --limit 5
 fourline status
 ```
 
-Create the `factory` label in your own repository first and apply it only after triage. Import reads a bounded set of open issues. It creates local jobs without changing GitHub. Repeat imports keep the same job and do not silently incorporate changed requirements. If the issue changed, provide explicit feedback or create a fresh job from an updated brief.
+Create the `factory` label in your own repository first and apply it only after triage. Import reads a bounded set of open issues and creates local jobs without changing GitHub. Repeat imports follow the latest revision. Routing flags apply when creating a job. Sync rejects an explicit independent review request that conflicts with a saved policy.
+
+### When a GitHub issue changes
+
+Every imported job keeps its original title and body. Fourline records their digest at import and approval. It checks the current issue on explicit sync, on each command that resumes work or accepts an approval, and before publication. A label sync covers only its returned issues. Use `fourline sync --issue 42` to check a closed or unlabelled issue. Local tasks created with `new` keep working offline.
+
+| Observation | Result |
+| --- | --- |
+| Title or body differs | Fourline pauses and writes a private `issue.diff` beside `job.json`. Inspect the removed and added lines. |
+| Issue closed or GitHub unavailable | The operation stops. Confirm that the issue is open and restore access before retrying. |
+| Only comments or labels changed | Existing approvals remain valid. |
+| The exact original requirements return | A successful check clears the warning. Work resumes at the saved step. |
+
+Use `fourline show gh-42` to find the saved work and the diff. The dashboard and `status --json` show the last observed state. They make no network requests. After reviewing the new requirements, run the following from the intended base branch.
+
+```sh
+fourline refresh gh-42
+fourline run gh-42-r2
+```
+
+Refresh reads the issue again and starts a separate job at the current committed `HEAD`. It keeps the original provider policy, check configuration and selected file paths. It copies no edits, approvals or test results. The old branch, worktree and history stay available for comparison. Only the new revision can continue. A second revision would be `gh-42-r3`. Use the ID printed by the CLI.
+
+A changed issue cannot be refreshed while closed or after a draft has been published. Jobs imported by v0.4.0 compare the original trimmed request. A completed publication returns the saved URL. GitHub operations are separate requests. An edit during a push can leave a remote branch without a PR. Inspect the branch before retrying.
 
 Review imported tasks and their source before running. For example, with issues 42 and 57 in the list, you can start both.
 
@@ -73,7 +96,7 @@ The adapter supports a single matching fetch and push URL on `github.com` using 
 | Symptom | Action |
 | --- | --- |
 | `needs-info` or `declined` | Read the intake summary. Clarify with `fourline feedback ID "..."`. |
-| A model command failed or returned invalid JSON | Fix the login or response. Retry `fourline run ID`, or switch the current role to manual with `fourline use ID manual --role ROLE` and run again. |
+| A model command failed or returned invalid JSON | Fix the login or response. Retry `fourline run ID`, or, if the review policy allows it, switch the current role to manual with `fourline use ID manual --role ROLE` and run again. |
 | A manual answer used stale source | Read the latest prompt and supply a corrected literal replacement. If needed, create a new job with more files selected. |
 | No tests found | Check the working directory and discovery options. The runner treats a zero-test result from Node’s standard test reporter or unittest as failure. Make your other test tools fail if they discover nothing. |
 | Build cannot find dependencies | A fresh checkout contains tracked files only. Prepare dependencies in the application’s check commands or activate a trusted external environment. A configuration change needs a new job. |

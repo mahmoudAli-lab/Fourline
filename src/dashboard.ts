@@ -9,6 +9,9 @@ import type { Project } from "./project.js";
 
 export function hint(job: Job) {
   const { stage, id } = job;
+  if (job.replacedBy) return "fourline show " + job.replacedBy;
+  if (job.issueState === "changed") return "fourline refresh " + id;
+  if (job.issueState) return "fourline sync --issue " + job.issue;
   if (job.waiting) return "fourline respond " + id + " reply.txt";
   if (Object.hasOwn(gates, stage))
     return "fourline approve " + id + " " + gates[stage as keyof typeof gates];
@@ -53,7 +56,10 @@ export function brief(job: Job, details = false) {
   return {
     id,
     stage,
-    waiting: waiting ?? null,
+    waiting: job.issueState ? null : (waiting ?? null),
+    issueState: job.issueState,
+    replacedBy: job.replacedBy,
+    independentReview: job.config.independentReview ?? false,
     round,
     branch,
     base,
