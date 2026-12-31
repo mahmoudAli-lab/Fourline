@@ -8,10 +8,10 @@ A $50 order should ship free. The first patch still charges $4.50. Watch the tes
 
 ## Run the demo
 
-Use Node.js 22.14+ and Git 2.31+. Try the [published release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.4.0) without cloning, signing in or supplying an API key.
+With Node.js 22.14+ and Git 2.31+, run [Fourline from npm](https://www.npmjs.com/package/fourline) in a terminal. No clone, account or API key is required.
 
 ```sh
-npx --yes --ignore-scripts --package=https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz fourline demo
+npx fourline demo
 ```
 
 Open the **Dashboard** link printed at the end. You should see two attempts, one failed and one passed. The demo scripts the approvals and model responses. Git, tests and the local commit run for real in a temporary repository. Nothing is pushed.
@@ -103,7 +103,7 @@ The dashboard is a read-only HTML snapshot. Run the command again to refresh it.
 
 ## Try a real Git workflow offline
 
-If you cloned the repository, run the demo from the Fourline folder after `npm ci`. You can also use the [one-line release command](#run-the-demo).
+If you cloned the repository, run the demo from the Fourline folder after `npm ci`. You can also use the [one-line npm command](#run-the-demo).
 
 ```sh
 npm run demo
@@ -118,13 +118,19 @@ Open **Dashboard** and choose **Activity** to follow the decisions. Under **Over
 
 ## Install the optional runner
 
-Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. Install the prebuilt [v0.4.0 release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.4.0) without a GitHub login or a source checkout.
+Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. Install the published version to use `fourline` across projects.
 
 ```sh
-npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz
+npm install --global --ignore-scripts fourline@0.4.0
 fourline --version
 fourline demo
 fourline board --sample --open
+```
+
+If public npm is unavailable, install the same CLI from the [GitHub release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.4.0). This download needs no GitHub login.
+
+```sh
+npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz
 ```
 
 **GitHub Packages** is an alternative for teams using its npm registry. GitHub requires authentication even for public npm packages. Use a classic personal access token with `read:packages` at the password prompt. Keep tokens out of commands and repository files.
