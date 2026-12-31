@@ -1,7 +1,7 @@
 // Public skill pack checks. Run with node --test spec/skills.test.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, lstatSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, lstatSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
@@ -54,6 +54,26 @@ test("each standalone guide has valid metadata and needs no bundled scripts", ()
     assert.doesNotMatch(body, /TODO|\{\{|\b(?:pip|python3?|npx|npm) (?:install|run|-m|skills)\b/i);
     assert.ok(read("docs/skills.md").includes("../skills/" + name + "/SKILL.md"), name);
   }
+});
+
+function checkCatalogLinks(markdown) {
+  const catalog = new URL("../docs/skills.md", import.meta.url);
+  for (const [, target] of markdown.matchAll(/\[[^\]\n]*\]\(<?([^\s)>]+)>?(?:\s+"[^"]*")?\)/g)) {
+    if (/^(?:[a-z][\w+.-]*:|\/|#)/i.test(target)) continue;
+    const file = new URL(target, catalog);
+    file.hash = "";
+    file.search = "";
+    assert.ok(existsSync(file), `docs/skills.md links to a missing path: ${target}`);
+  }
+}
+
+test("relative links in the skill catalog resolve offline", () => {
+  checkCatalogLinks(read("docs/skills.md"));
+  checkCatalogLinks("[local](quickstart.md#setup) [anchor](#catalog) [web](https://example.invalid)");
+  assert.throws(
+    () => checkCatalogLinks("[missing](../examples/missing-guide.md#setup)"),
+    /missing path: \.\.\/examples\/missing-guide\.md/,
+  );
 });
 
 test("the default flow is independent and covers the four human decisions", () => {
