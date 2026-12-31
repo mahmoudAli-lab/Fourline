@@ -31,7 +31,7 @@ The tests create disposable Git repositories and simulate remote interfaces. No 
    sha256sum "$archive" > SHA256SUMS.txt
    ```
 
-3. Use **Releases → Draft a new release**. Target the tested commit, use a tag such as `v0.4.0` matching the package version, and attach the archive and `SHA256SUMS.txt`. Publish it as the latest stable release.
+3. Use **Releases → Draft a new release**. Target the tested commit, use a tag such as `v0.5.0` matching the package version, and attach the archive and `SHA256SUMS.txt`. Publish it as the latest stable release.
 4. Open [Publish GitHub Package](https://github.com/mahmoudAli-lab/Fourline/actions/workflows/publish.yml) and choose **Run workflow** on `main`. Enter the exact release tag. The workflow tests the tagged source and compares the build with the download before publishing to GitHub Packages. Only the publish job has package write permission. It uses GitHub's built-in token.
 5. Confirm the registry installation check passes and the package links back to Fourline. A retry verifies an already published version. Use a new version for changed bytes. Keep the README installation commands aligned with the release.
 
@@ -39,17 +39,17 @@ The tests create disposable Git repositories and simulate remote interfaces. No 
 
 The project manifest stays scoped for GitHub Packages. The public CLI is packaged as `fourline` from the exact published release. The packer checks its pinned SHA-256 before extraction and changes only the manifest and npm README. It never publishes. Keep credentials outside the checkout.
 
-1. Compare the version and checksum in [pack-npm.mjs](pack-npm.mjs) with the [release assets](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.4.0). For future releases update both pins, the npm README and these examples in review. Use Node 24, npm and tar.
+1. Compare the version and checksum in [pack-npm.mjs](pack-npm.mjs) with the [release assets](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.5.0). For future releases update both pins, the npm README and these examples in review. Use Node 24, npm and tar.
 2. In a clean checkout, run the commands below. If you already have the GitHub release tarball, pass its path after `npm run pack:npm --`. The test uses an ephemeral loopback registry and fresh npm cache. It never requests the public name.
 
    ```sh
    npm run pack:npm
    npm run test:npm
-   npm publish ./fourline-0.4.0.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org/ --dry-run
+   npm publish ./fourline-0.5.0.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org/ --dry-run
    ```
 
 3. Sign in to the intended npm account and check the package owner and version availability. Stop if someone else owns the name. A registry lookup failure alone cannot establish ownership. For an authorized release only, repeat the publish command without `--dry-run` and complete npm verification.
-4. Compare `npm view fourline@0.4.0 dist.integrity --registry=https://registry.npmjs.org/` with the local archive's SHA-512 integrity. Verify `latest` and run `npx fourline demo` in a fresh directory against public npm. Only then change the README trial command. Keep the GitHub download as a fallback.
+4. Compare `npm view fourline@0.5.0 dist.integrity --registry=https://registry.npmjs.org/` with the local archive's SHA-512 integrity. Verify `latest` and run `npx fourline demo` in a fresh directory against public npm. Only then change the README trial command. Keep the GitHub download as a fallback.
 
 ## Extending the runner
 

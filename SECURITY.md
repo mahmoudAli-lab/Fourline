@@ -15,7 +15,7 @@ Fourline is a local development tool for trusted projects. Start with its offlin
 - Approval to run tests executes project-controlled code, including changes to scripts or dependencies. Inspect the patch and commands first. Common provider and cloud credential variables are removed for the checks, but local files, credential stores and other environment variables can remain accessible.
 - The local operator owns the job JSON, policy and approvals. This is a workflow aid. For independent enforcement use protected branches, required CI, code owners and organizational controls. Never grant untrusted issues or pull requests unrestricted access to an authenticated runner.
 
-## Runner controls in the source build
+## Runner controls in v0.5.0
 
 The version 2 configuration enables optional [Docker isolation and spending limits](docs/runner-controls.md). Keep the runner version consistent across machines. Check which executable is in use before resuming a job.
 
