@@ -97,6 +97,8 @@ The demo creates a temporary Git repository. A test catches an incorrect shippin
 
 Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. Install the prebuilt [v0.4.0 release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.4.0) without a GitHub login or a source checkout.
 
+**Windows download verification.** Before installing, [check the archive in PowerShell](docs/quickstart.md#verify-the-cli-download-in-powershell) against `SHA256SUMS.txt` from the same release. Stop if the filename is missing or the digest differs.
+
 ```sh
 npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz
 fourline --version

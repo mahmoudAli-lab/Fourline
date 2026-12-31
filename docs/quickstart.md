@@ -43,6 +43,36 @@ git -C "/path/to/shop" diff main..fourline/free-shipping
 
 The first command should print nothing. The second shows an inclusive comparison and a new test at exactly 5,000 cents. The main branch still has the old behavior, so you can also try the task with a real model.
 
+### Reopen a demo from a path with spaces
+
+**Create the demo once.** From the Fourline checkout, run this in Bash or PowerShell. Fourline creates `demo shop` next to the checkout. Keep the quotes around the path and choose a location outside any Git repository or symlinked folder.
+
+```sh
+node dist/cli.js demo --dir "../demo shop"
+```
+
+If the folder already exists, leave it intact. If it contains your demo, skip creation and reopen it below. For a fresh run, replace `demo shop` with an unused name such as `demo shop 2` in both steps.
+
+**Reopen it later.** In a new terminal, return to the Fourline checkout. Use `--project` (or `-C`) to select the saved repository. For a previous temporary demo, set `shop` to the path printed after **Demo repo** while that folder still exists.
+
+**Bash**
+
+```bash
+shop="../demo shop"
+node dist/cli.js --project "$shop" board --open
+node dist/cli.js --project "$shop" show free-shipping
+```
+
+**PowerShell**
+
+```powershell
+$shop = Join-Path '..' 'demo shop'
+node dist/cli.js --project "$shop" board --open
+node dist/cli.js --project "$shop" show free-shipping
+```
+
+If the browser stays closed, open the URL printed by `board`. In **Overview → Check history**, attempt 1 failed and attempt 2 passed. The `show` command should report `free-shipping` as `committed` in round 2 with the same commit ID as the original run.
+
 ## 3. Choose how to run Fourline
 
 **Install the command** from your built checkout. This builds a portable npm archive and installs it at your npm global prefix.
@@ -56,6 +86,24 @@ fourline --version
 Expect `0.4.0`. Use the filename printed by `npm pack` for later versions. The archive includes the compiled CLI, role instructions, all 12 skills and dashboard assets. You can install it with `--offline` on another machine with Node and npm.
 
 **Run from the checkout** if you prefer to avoid a global install. Replace `fourline` with `node /absolute/path/to/Fourline/dist/cli.js`. For example, in PowerShell run `node "C:/Tools/Fourline/dist/cli.js" -C "C:/Work/Shop" status`.
+
+### Verify the CLI download in PowerShell
+
+For a prebuilt CLI, download [the archive](https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz) and [SHA256SUMS.txt](https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/SHA256SUMS.txt) from the same **v0.4.0** release. Save both in an empty folder and open PowerShell there. Run this block before installing.
+
+```powershell
+$file = 'mahmoudali-lab-fourline-0.4.0.tgz'
+$hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+$sums = Get-Content -LiteralPath .\SHA256SUMS.txt -ErrorAction Stop
+if ($sums -cnotcontains "$hash  $file") {
+    throw "Stop. Missing filename or SHA-256 mismatch for $file."
+}
+"Verified $file"
+```
+
+Only after you see `Verified mahmoudali-lab-fourline-0.4.0.tgz`, install the checked file with `npm install --global --ignore-scripts ./mahmoudali-lab-fourline-0.4.0.tgz`. If the filename is missing, the digest differs or either file cannot be read, **stop and do not install**. Download both files again from the same release.
+
+To try the failure case, copy both files to a separate test folder. Replace the archive there with a text file of the same name and rerun the block in that folder. It should stop with a mismatch and never print `Verified`.
 
 ### Upgrading from 0.3
 
