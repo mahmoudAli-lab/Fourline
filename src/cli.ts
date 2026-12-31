@@ -268,8 +268,10 @@ async function main() {
     case "status": {
       const jobs = p.list();
       if (v.json) process.stdout.write(json(jobs.map((j) => brief(j))));
-      else if (!jobs.length) console.log("No jobs yet. Use fourline new or fourline sync.");
-      else
+      else if (!jobs.length) {
+        console.log("No jobs yet. Try this example or import GitHub issues with fourline sync.");
+        console.log('fourline new readme "Add setup steps to README.md"');
+      } else
         for (const j of jobs)
           console.log(
             j.id.padEnd(20),
