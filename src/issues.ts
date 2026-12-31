@@ -78,10 +78,15 @@ export function inspectIssue(project: Project, job: Job, listed?: Issue) {
   requireThat(job.origin && job.issue, "This job is not linked to a GitHub issue.");
   let item: Issue;
   try {
-    requireThat(origin(project.root) === job.origin, "The origin no longer matches the issue source.");
+    requireThat(
+      origin(project.root) === job.origin,
+      "The origin no longer matches the issue source.",
+    );
     item =
       listed ??
-      JSON.parse(gh(project.root, job.origin, "issue", "view", String(job.issue), "--json", fields));
+      JSON.parse(
+        gh(project.root, job.origin, "issue", "view", String(job.issue), "--json", fields),
+      );
     validateIssue(item, job.issue);
   } catch (error) {
     state(project, job, "unavailable");
@@ -122,6 +127,34 @@ export function issueWarning(project: Project, job: Job) {
 }
 
 export function assertCurrent(project: Project, job: Job) {
+  let source = job;
+  const seen = new Set<string>();
+  while (source.ci?.parent && job.stage !== "published") {
+    requireThat(!seen.has(source.id), "Invalid CI repair chain.");
+    seen.add(source.id);
+    const parent = project.read(source.ci.parent);
+    requireThat(
+      parent.commit === source.base &&
+        parent.branch === source.baseBranch &&
+        git(project.root, "rev-parse", "--verify", "refs/heads/" + parent.branch) === source.base,
+      "The CI source branch changed. Inspect the new revision first.",
+    );
+    source = parent;
+    if (parent.issue && parent.origin) {
+      requireThat(origin(project.root) === parent.origin, "The source repository changed.");
+      const live: unknown = JSON.parse(
+        gh(project.root, parent.origin, "issue", "view", String(parent.issue), "--json", fields),
+      );
+      validateIssue(live, parent.issue);
+      requireThat(
+        live.state === "OPEN" &&
+          (parent.issueDigest
+            ? issueDigest(live) === parent.issueDigest
+            : issueText(live).trim() === parent.request),
+        "The original GitHub issue changed or closed. Reassess the CI repair.",
+      );
+    }
+  }
   if (job.stage === "superseded") throw new Error(issueWarning(project, job));
   if (job.issue == null || job.stage === "published") return;
   inspectIssue(project, job);

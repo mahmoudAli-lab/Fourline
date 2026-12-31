@@ -47,7 +47,7 @@ fourline new boundary "Fix the shipping threshold and add tests" --provider code
 fourline run boundary
 ```
 
-Fourline runs `codex exec --ephemeral --sandbox read-only -` with the prompt on standard input and reads the final message from standard output. Review your Codex settings and any tools configured in the project or your account. The provider may inspect additional files. See [non-interactive execution](https://developers.openai.com/codex/noninteractive/).
+Fourline runs `codex exec --ephemeral --sandbox read-only --json -` with the prompt on standard input and extracts the final assistant message and token counts from a completed JSONL turn. Review your Codex settings and any tools configured in the project or your account. The provider may inspect additional files. See [non-interactive execution](https://developers.openai.com/codex/noninteractive/).
 
 ## Claude Code
 
@@ -78,7 +78,7 @@ fourline new threshold "Include the exact shipping threshold and add a test" --p
 fourline run threshold
 ```
 
-The OpenAI adapter requests `store: false`. Check each service’s data-use and retention policies before sending anything. The CLI records supplied token counts or reported cost when available. It does not estimate missing costs, cap your bill or retry HTTP failures automatically.
+The OpenAI adapter requests `store: false`. Check each service’s data-use and retention policies before sending anything. The CLI records supplied token counts or reported cost when available. The source build supports [optional price estimates and per-job limits](runner-controls.md#track-usage-and-set-limits). HTTP failures require manual recovery.
 
 ## Mix and change providers
 

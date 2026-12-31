@@ -1,3 +1,5 @@
+import { validateMeter } from "./usage.js";
+import { inspectImage, isolationLabel, validateExecution } from "./isolation.js";
 import { checkRequestedModels, validateReview } from "./review.js";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -8,6 +10,7 @@ import {
   member,
   providers,
   reviewers,
+  reserved,
   roles,
   requireThat,
   type Config,
@@ -17,7 +20,6 @@ import {
   type Provider,
 } from "./model.js";
 
-export const reserved = /^(con|aux|prn|nul|(?:lpt|com)[0-9])$/i;
 export function jobId(id: string) {
   requireThat(
     typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,47}$/.test(id) && !reserved.test(id),
@@ -30,7 +32,38 @@ const argv = (value: unknown) =>
   value.length > 0 &&
   value.every((s) => typeof s === "string" && s.trim() && !s.includes("\0"));
 function validateConfig(cfg: unknown): asserts cfg is Config {
-  requireThat(isObject(cfg) && cfg.version === 1, "Expected a version 1 Fourline configuration.");
+  requireThat(isObject(cfg), "Expected a Fourline configuration object.");
+  // A v1 runner silently ignores unknown fields. Prevent a downgrade from
+  // turning isolated checks into host commands or dropping a spending limit.
+  const enhanced = cfg.execution !== undefined || cfg.usage !== undefined;
+  requireThat(
+    cfg.version === (enhanced ? 2 : 1),
+    enhanced
+      ? "Set version to 2 for execution or usage settings. Older runners cannot enforce them."
+      : "Use version 1 for legacy configuration, or version 2 with execution or usage settings.",
+  );
+  if (enhanced) {
+    const known = new Set([
+      "version",
+      "provider",
+      "roleProviders",
+      "independentReview",
+      "reviewModel",
+      "command",
+      "checks",
+      "protected",
+      "protectExisting",
+      "securityGlobs",
+      "timeoutSeconds",
+      "maxRepairs",
+      "shareFailureOutput",
+      "context",
+      "usage",
+      "execution",
+    ]);
+    for (const key of Object.keys(cfg))
+      requireThat(known.has(key), "Unknown version 2 configuration field " + key + ".");
+  }
   requireThat(member(providers, cfg.provider), "Invalid provider.");
   requireThat(
     isObject(cfg.roleProviders) &&
@@ -74,6 +107,8 @@ function validateConfig(cfg: unknown): asserts cfg is Config {
 
 export function validate(cfg: unknown, history: LogEvent[] = []): asserts cfg is Config {
   validateConfig(cfg);
+  validateExecution(cfg.execution);
+  validateMeter(cfg.usage);
   validateReview(cfg, history);
 }
 
@@ -223,7 +258,21 @@ export class Project {
       cfg.provider,
       cfg.roleProviders,
     );
-    const commands = new Set(cfg.checks.map((c) => expand(c)[0]));
+    console.log(
+      "Checks",
+      cfg.execution ? "in Docker" : "on the host",
+      cfg.checks.map((argv) => JSON.stringify(argv)).join(" "),
+    );
+    if (cfg.usage)
+      console.log(
+        "Job limits",
+        cfg.usage.maxTokens ?? "unlimited",
+        "tokens · USD",
+        cfg.usage.maxUsd ?? "unlimited",
+      );
+    const commands = new Set(cfg.execution ? [] : cfg.checks.map((c) => expand(c)[0]));
+    if (cfg.execution)
+      console.log(isolationLabel(cfg.execution), inspectImage(this.root, cfg.execution));
     let missing = false;
     for (const p of new Set([cfg.provider, ...Object.values(cfg.roleProviders)])) {
       if (p === "manual") continue;
@@ -257,10 +306,14 @@ export class Project {
     requireThat(stat(path)?.isFile(), "Unknown job " + id + ". Run fourline status.");
     const job: Job = JSON.parse(read(path));
     requireThat(
-      job.version === 1 && job.id === id && job.branch === "fourline/" + id,
+      (job.version === 1 || job.version === 2) && job.id === id && job.branch === "fourline/" + id,
       "Invalid saved job.",
     );
     validate(job.config, job.history);
+    requireThat(
+      job.version === 2 || (job.config.version === 1 && !job.ci),
+      "This job requires version 2.",
+    );
     return job;
   }
   list() {
@@ -272,6 +325,7 @@ export class Project {
       .map((id) => this.read(id));
   }
   save(job: Job) {
+    validate(job.config, job.history);
     job.updated = now();
     atomic(join(this.files(job.id), "job.json"), json(job));
   }

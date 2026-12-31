@@ -93,6 +93,12 @@ input::placeholder{color:var(--sub)}
 .note{padding:0 0 16px}.note h3{margin-bottom:5px}.note:last-child{padding-bottom:0}
 .empty{padding:30px 20px;line-height:1.6;color:var(--sub)}.empty h3{color:var(--ink);margin-bottom:5px}
 .reset{color:var(--focus);font-weight:650;margin-top:12px}.footnote{border-top:1px solid var(--line2);padding-top:13px}
+.meter{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-top:12px}
+.meter>div{background:var(--faint);border:1px solid var(--line);border-radius:10px;padding:13px 15px;overflow-wrap:anywhere}
+.meter strong{display:block;font-size:19px;letter-spacing:-.4px;margin:2px 0;font-variant-numeric:tabular-nums}
+.meter span{display:block;font-size:12px;color:var(--sub)}
+.meter progress{accent-color:var(--focus);height:6px;width:100%;display:block;margin-top:10px}
+.meter .partial{color:var(--err);margin-top:5px}
 footer{padding:18px 0 30px;line-height:1.6}
 @media(max-width:1090px){
  .metrics{gap:10px}.metrics button{gap:8px;padding:16px 11px}.metrics .glyph{width:28px;height:28px}.metrics .name{font-size:13px}
@@ -191,13 +197,14 @@ function age(d){
  return m<1?"Just now":m<60?m+"m ago":m<1440?Math.floor(m/60)+"h ago":Math.floor(m/1440)+"d ago";
 }
 function state(j){
- if(j.issueState)return "bad";
+ if(j.issueState||j.budgetPause)return "bad";
  if(["committed","published","superseded"].includes(j.stage))return "good";
  if(["blocked","declined"].includes(j.stage))return "bad";
  if(j.waiting||j.stage.startsWith("approve-")||j.stage==="needs-info")return "wait";
  return "active";
 }
 function chip(j){
+ if(j.budgetPause&&!j.issueState)return el("span","chip bad","Usage paused");
  if(j.issueState)return el("span","chip bad","Issue "+j.issueState);
  const names={"approve-story":"Story approval","approve-plan":"Plan approval","approve-checks":"Check approval",
  "approve-commit":"Commit approval","needs-info":"Needs clarification","published":"Draft PR","committed":"Committed"};
@@ -227,7 +234,7 @@ function nextAction(j){
  const status={
   "approve-story":["Review the story","Check the acceptance criteria before planning."],
   "approve-plan":["Review the plan","Confirm the affected files, design choices and tests."],
-  "approve-checks":["Inspect the patch","Approving checks runs project code locally. Review every command and change."],
+  "approve-checks":["Inspect the patch",j.execution==="docker"?"Checks run in Docker without networking. Review the patch and commands first.":"Approving checks runs project code locally. Review every command and change."],
   "approve-commit":["Review the local commit","Checks and reviews passed. Inspect the patch and PR notes before committing."],
   superseded:["Open the new revision","The previous worktree and approvals are preserved for reference."],
   changed:["Requirements changed","Run fourline show "+j.id+" to locate the private issue diff. Refresh only after reading it. The new job needs fresh approvals."],
@@ -239,12 +246,12 @@ function nextAction(j){
   declined:["Review the intake decision","Inspect the reason before revising the brief."],
   "needs-info":["Clarify the brief","Check the outstanding question and supply your answer."]
  };
- const [name,info]=j.issueState?status[j.issueState]:j.waiting?["Reply to "+label(j.waiting),"Read the pending prompt, then save the assistant’s response in reply.txt."]:
+ const [name,info]=j.issueState?status[j.issueState]:j.budgetPause?[j.budgetPause,"Automatic calls paused. Inspect the job’s costs and limits before resuming."]:j.waiting?["Reply to "+label(j.waiting),"Read the pending prompt, then save the assistant’s response in reply.txt."]:
   status[j.stage]||["Resume the job","Continue from "+label(j.stage)+". The next provider call may incur charges."];
  const box=el("section","decision"),heading=el("h3","with-icon");
  heading.append(icon("next"),el("span","",name));
  const bar=el("div","terminal"),button=el("button","copy"),word=el("span","","Copy");
- const value=!j.issueState&&(state(j)==="bad"||j.stage==="needs-info")?"fourline show "+j.id:j.next;
+ const value=!j.issueState&&!j.budgetPause&&(state(j)==="bad"||j.stage==="needs-info")?"fourline show "+j.id:j.next;
  const code=el("code","",value);button.setAttribute("aria-label","Copy "+(j.stage==="published"?"link":"command"));
  button.append(icon("copy"),word);
  button.onclick=async()=>{
@@ -271,11 +278,33 @@ function row(title,subtitle,extra,e){
 function note(title,body){
  const box=el("div","note");box.append(el("h3","",title),el("p","notes",body));return box;
 }
+function meter(u){
+ const group=el("section","meter");
+ group.setAttribute("aria-label","Provider usage");
+ const number=n=>n.toLocaleString("en-US");
+ const dollars=n=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:8});
+ function box(title,amount,detail,count,limit,missing){
+  const cell=el("div");
+  cell.append(el("span","",title),el("strong","",amount),el("span","",detail));
+  if(limit){
+   const bar=el("progress");
+   bar.max=limit;bar.value=Math.min(count,limit);bar.setAttribute("aria-label",title+" budget");
+   cell.append(bar);
+  }
+  if(missing)cell.append(el("span","partial","Missing for "+missing+" of "+u.calls+" calls"));
+  group.append(cell);
+ }
+ box("Known tokens",number(u.totalTokens)+(u.maxTokens?" / "+number(u.maxTokens):""),number(u.inputTokens)+" in · "+number(u.outputTokens)+" out",u.totalTokens,u.maxTokens,u.unknownTokens);
+ box("Known cost · USD",(u.calls&&u.unknownCost===u.calls?"Unknown":dollars(u.knownUsd))+(u.maxUsd?" / "+dollars(u.maxUsd):""),dollars(u.reportedUsd)+" reported · "+dollars(u.estimatedUsd)+" estimated",u.knownUsd,u.maxUsd,u.unknownCost);
+ return group;
+}
 function renderPane(j){
  const pane=$("pane");pane.replaceChildren();
  const gates=j.events.filter(e=>e.action==="checks");
  if(tab==="Overview"){
-  pane.append(nextAction(j),el("h3","section","Check history"));
+  pane.append(nextAction(j));
+  if(j.usage&&(j.usage.calls||j.usage.maxTokens||j.usage.maxUsd))pane.append(meter(j.usage));
+  pane.append(el("h3","section","Check history"));
   if(!gates.length)pane.append(el("p","sub","No checks have run yet."));
   [...gates].reverse().forEach((g,i)=>pane.append(row("Attempt "+(gates.length-i),stamp(g.at),g.seconds+"s",g)));
   const roles=j.events.filter(e=>e.provider),names=[...new Set(roles.map(e=>tools[e.provider]||label(e.provider)))];
@@ -320,6 +349,8 @@ function detail(j){
  meta.append(marked("shield",j.risk==="unrated"?"Risk pending":label(j.risk)+" risk"),marked("repeat","Round "+j.round),
   marked("file",(j.touched?.length||0)+(j.touched?.length===1?" file":" files")),
   marked("commit",j.commit?"Commit "+j.commit.slice(0,8):"Base "+j.base.slice(0,8)));
+ if(j.execution==="docker")meta.append(marked("box","Docker · offline"));
+ if(j.ci)meta.append(marked("build","CI repair"+(j.ci.run?" #"+j.ci.run:"")+" · "+j.ci.categories.join(", ")));
  if(j.independentReview)meta.append(marked("shield","Independent review required"));
  head.append(top,el("h2","",j.title),meta,flow(j));
  const tabs=el("nav","tabs");tabs.setAttribute("aria-label","Job details");

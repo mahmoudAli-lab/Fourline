@@ -1,8 +1,8 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { atomic, execute, git, stat } from "./core.js";
-import { isObject, requireThat, type Job } from "./model.js";
-import { reserved, type Project } from "./project.js";
+import { reserved, isObject, requireThat, type Job } from "./model.js";
+import type { Project } from "./project.js";
 
 const denied = new Set(
   (
@@ -44,7 +44,12 @@ export function matches(name: string, patterns: string[] = []) {
   return patterns.some((p) => glob(name.toLowerCase(), p));
 }
 export function allowed(name: unknown, protectedPaths: string[] = []): name is string {
-  if (typeof name !== "string" || !name || name.length > 400 || /[\\:*?"<>|\x00-\x1f\x7f]/.test(name))
+  if (
+    typeof name !== "string" ||
+    !name ||
+    name.length > 400 ||
+    /[\\:*?"<>|\x00-\x1f\x7f]/.test(name)
+  )
     return false;
   return (
     !name
@@ -71,7 +76,10 @@ export function safePath(root: string, name: unknown, protectedPaths: string[] =
     if (info) {
       const rel = relative(realpathSync(root), realpathSync(path));
       requireThat(rel !== ".." && !rel.startsWith(".." + sep), "Path outside the job.");
-      requireThat(!(info.isDirectory() && stat(join(path, ".git"))), "Nested repository at " + name);
+      requireThat(
+        !(info.isDirectory() && stat(join(path, ".git"))),
+        "Nested repository at " + name,
+      );
     }
   }
   return path;
@@ -213,7 +221,8 @@ export function apply(job: Job, edits: unknown) {
   }
   if (!updates.size) return;
   requireThat(
-    updates.size <= 24 && [...updates.values()].reduce((s, c) => s + c.value.length, 0) <= 1_000_000,
+    updates.size <= 24 &&
+      [...updates.values()].reduce((s, c) => s + c.value.length, 0) <= 1_000_000,
     "Limit each response to 24 files and one million characters.",
   );
   const touched: FileChange[] = [];

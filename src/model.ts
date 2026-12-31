@@ -1,3 +1,4 @@
+export const reserved = /^(con|aux|prn|nul|(?:lpt|com)[0-9])$/i;
 export const providers = ["manual", "claude", "codex", "openai", "anthropic", "command"] as const;
 export type Provider = (typeof providers)[number];
 export const roles = [
@@ -32,12 +33,14 @@ export type Stage =
   | "superseded"
   | "published";
 export interface Config {
-  version: 1;
+  version: 1 | 2;
   provider: Provider;
   independentReview?: boolean;
   reviewModel?: string;
   roleProviders: Partial<Record<Role, Provider>>;
   command?: string[];
+  usage?: import("./usage.js").Meter;
+  execution?: import("./isolation.js").Docker;
   checks: string[][];
   protected?: string[];
   protectExisting?: string[];
@@ -65,6 +68,7 @@ export interface LogEvent {
   action: string;
   provider?: string;
   model?: string;
+  requestedModel?: string;
   issueDigest?: string;
   passed?: boolean;
   commands?: Result[];
@@ -76,12 +80,14 @@ export interface LogEvent {
   revision?: string;
   url?: string;
   input_tokens?: number;
+  cached_input_tokens?: number;
+  cache_write_tokens?: number;
   output_tokens?: number;
   total_cost_usd?: number;
   num_turns?: number;
 }
 export interface Job {
-  version: 1;
+  version: 1 | 2;
   id: string;
   request: string;
   include: string[];
@@ -95,6 +101,7 @@ export interface Job {
   created: string;
   updated: string;
   config: Config;
+  ci?: import("./ci.js").Failure;
   issue?: number;
   origin?: string;
   issueDigest?: string;
@@ -123,6 +130,7 @@ export interface Options {
   include?: string[];
   issueDigest?: string;
   revises?: string;
+  ci?: import("./ci.js").Failure;
   issue?: number;
   origin?: string;
 }

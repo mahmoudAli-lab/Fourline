@@ -15,6 +15,8 @@ window.addEventListener("load",()=>{
  check(one(".brand img").naturalWidth>0,"logo");
  check(count(".job")===6 && count(".step")===6,"jobs and pipeline");
  check(one(".terminal code").textContent.includes("order-retries"),"initial action");
+ check(one(".meter").textContent.includes("Known tokens") && count(".meter progress")===2,"usage");
+ check(one(".pills").textContent.includes("Docker"),"execution mode");
  fit();
  for(const [name,expected] of [["Brief","RetryTests.cs"],["Activity","Claude Code"],
                                 ["Files","Checkout.cs"],["Overview","Attempt 2"]]){

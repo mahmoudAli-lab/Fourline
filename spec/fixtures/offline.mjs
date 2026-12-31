@@ -9,6 +9,16 @@ const trace = (record) => appendFileSync(process.env.FIXTURE_TRACE, JSON.stringi
 const data = JSON.parse(readFileSync(process.env.FIXTURE_DATA, "utf8"));
 let issueReads = 0;
 const roleOf = (prompt) => prompt.match(/Fourline role: (\w+)/)?.[1];
+const codex = (raw) =>
+  result(
+    [
+      { type: "thread.started" },
+      { type: "item.completed", item: { type: "agent_message", text: raw } },
+      { type: "turn.completed", usage: data.usage },
+    ]
+      .map((e) => JSON.stringify(e))
+      .join("\n"),
+  );
 const spawnSync = childProcess.spawnSync;
 const result = (stdout) => ({ stdout, stderr: "", status: 0, signal: null });
 
@@ -24,8 +34,21 @@ childProcess.spawnSync = (file, args, options) => {
   if (cmd === "node") return spawnSync(file, args, options);
   const { cwd, env, input } = options;
   trace({ cmd, args, cwd, input, host: env?.GH_HOST, disabled: env?.GH_PROMPT_DISABLED });
+  if (cmd === "docker") {
+    if (args[0] === "image") return result("sha256:" + "a".repeat(64));
+    if (args[0] === "run") {
+      const folder = args[args.indexOf("--mount") + 1].split(",")[1].slice(4);
+      const source = readFileSync(folder + "/app.mjs", "utf8");
+      trace({ cmd: "snapshot", folder, source });
+    }
+    if (args.includes(data.dockerFail))
+      return { ...result(""), status: 1, stderr: "simulated Docker failure" };
+    return result("");
+  }
   if (cmd === "gh") {
     const key = args.slice(0, 2).join(" ");
+    if (key === "run view")
+      return result(args.includes("--log-failed") ? data.failedLog : JSON.stringify(data.run));
     if (key === "issue list") return result(JSON.stringify([data.issue]));
     if (key === "issue view") {
       if (data.ghError) return { stdout: "", stderr: "Issue unavailable", status: 1, signal: null };
@@ -37,10 +60,12 @@ childProcess.spawnSync = (file, args, options) => {
   if (data.replies && (cmd === "claude" || cmd === "codex")) {
     const value = data.replies[roleOf(input)];
     const raw = typeof value === "string" ? value : JSON.stringify(value);
-    return result(cmd === "claude" ? JSON.stringify({ result: raw }) : raw);
+    return cmd === "claude"
+      ? result(JSON.stringify({ result: raw, usage: data.usage }))
+      : codex(raw);
   }
   if (cmd === "claude") return result(JSON.stringify(data.claude));
-  if (cmd === "codex") return result(JSON.stringify(data.codex));
+  if (cmd === "codex") return codex(JSON.stringify(data.codex));
   throw Error("Unexpected external command in offline test: " + cmd);
 };
 syncBuiltinESMExports();
