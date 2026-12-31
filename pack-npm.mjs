@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const version = "0.4.0";
-const digest = "2d9fde8970cca8da5b0429c45fce1530bbe7d495d383279ac94184f73425c897";
+const version = "0.5.0";
+const digest = "45f434a83b905997a93594a4e96193f4dcc32aa6ec49b9e91c13f8d3e6cc8444";
 const repo = "https://github.com/mahmoudAli-lab/Fourline";
 const archiveName = `mahmoudali-lab-fourline-${version}.tgz`;
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
@@ -27,8 +27,9 @@ export function publicManifest(source) {
     name: "fourline",
     version,
     description:
-      "Approval gates for AI-written code. Review a story, plan, test run and local Git commit.",
+      "An AI software factory for Claude Code, Codex and ChatGPT. Plan, build, test, repair and review code with 12 skills and an optional TypeScript CLI.",
     keywords: [
+      "ai-software-factory",
       "ai-agents",
       "claude-code",
       "codex",

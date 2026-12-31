@@ -6,11 +6,11 @@ import { change, cli, intake, json, pass, read, repo, sandbox, skip, write } fro
 
 test("offline demo repairs a real failed check and leaves the original checkout untouched", (t) => {
   const { space, runAt, failAt, gitAt } = sandbox(t);
-  const root = join(space, "demo shop");
+  const root = join(space, "demo agent");
   const output = runAt(space, "demo", "--dir", root);
-  const files = join(root, ".git", "fourline", "jobs", "free-shipping");
+  const files = join(root, ".git", "fourline", "jobs", "token-budget");
   const job = json(join(files, "job.json"));
-  assert.match(output, /FAIL.*5,000.*450[\s\S]*PASS.*tested tree/);
+  assert.match(output, /FAIL.*1,000 tokens[\s\S]*REPAIR.*< to <=[\s\S]*PASS.*tested tree/);
   assert.ok(output.includes(job.verifiedTree.slice(0, 10)));
   assert.equal(job.stage, "committed");
   const checks = job.history.filter((e) => e.action === "checks");
@@ -18,11 +18,14 @@ test("offline demo repairs a real failed check and leaves the original checkout 
     checks.map((e) => e.passed),
     [false, true],
   );
+  assert.match(read(join(files, "checks-1.log")), /exact fit/);
   assert.match(read(join(files, "checks-1.log")), /fail|assertionerror/i);
   assert.match(read(join(files, "checks-2.log")), /(?:pass|tests) 3|3 pass/i);
   assert.equal(gitAt(root, "status", "--porcelain"), "");
   assert.equal(gitAt(root, "rev-parse", "HEAD"), job.base);
   assert.equal(gitAt(root, "rev-parse", job.branch), job.commit);
+  assert.match(gitAt(root, "show", "main:agent.mjs"), /return true/);
+  assert.match(gitAt(root, "show", job.branch + ":agent.mjs"), /return requested <= remaining/);
   assert.equal(gitAt(root, "rev-parse", job.branch + "^{tree}"), job.verifiedTree);
   failAt(space, "demo", "--dir", root);
 });

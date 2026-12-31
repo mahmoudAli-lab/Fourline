@@ -4,11 +4,11 @@
 
 Start with a bug report or feature request. You approve the story and plan, review the patch before checks run and decide whether to commit. If a repair changes the patch, you review it again.
 
-![Fourline in 30 seconds. Approve a story and plan, catch a shipping bug, recheck the repair, then inspect the local commit and both attempts on the dashboard.](assets/fourline-demo.gif)
+![Fourline AI software factory in 30 seconds. Follow a feature request through planning, code, a failed test, repair, review and a local commit. The dashboard shows both test runs.](assets/fourline-demo.gif)
 
 ## Run the demo
 
-A customer spends exactly $50 and still pays $4.50 for shipping. Watch Fourline catch the bug, repair the comparison and rerun the tests in a temporary Git repository.
+Watch Fourline add a token budget check to a sample AI agent. The first patch blocks a request that fits exactly. A failing test catches the mistake, and Fourline repairs the code and runs the tests again.
 
 With Node.js 22.14+ and Git 2.31+, run [Fourline from npm](https://www.npmjs.com/package/fourline). No clone, account or API key is required.
 
@@ -30,24 +30,24 @@ Review the two cases before planning starts. In guided mode, the assistant follo
 
 ### Add a feature with ChatGPT
 
-Open a terminal in the folder printed next to **Demo repo**. The published CLI can use the shop’s existing code and tests to help you add express shipping.
+Open a terminal in the folder printed next to **Demo repo**. The demo left the original branch unchanged. Try the same feature with ChatGPT and compare the results.
 
 ```sh
-npx fourline new express "Add express shipping for a flat 900 cents. Keep standard rates unchanged and test both options." --provider manual --include shipping.mjs --include shipping.test.mjs
-npx fourline run express
+npx fourline new budget-chat "Add a token budget check to canRun. With 1,000 tokens left, allow 999 and 1,000 but block 1,001. Add tests." --provider manual --include agent.mjs --include agent.test.mjs
+npx fourline run budget-chat
 ```
 
 Open the `prompt.md` file at the path Fourline prints. Review it before pasting its contents into ChatGPT. Save only the response as `reply.txt` in the demo repository.
 
 ```sh
-npx fourline respond express reply.txt
+npx fourline respond budget-chat reply.txt
 ```
 
-Follow the [manual workflow](docs/providers.md#manual-chatgpt-claude-or-another-assistant) for each new prompt. Check that express delivery costs $9 even when standard delivery is free. Fourline keeps the changes on a separate branch.
+Follow the [manual workflow](docs/providers.md#manual-chatgpt-claude-or-another-assistant) for each new prompt. Check the three cases before committing. Compare the two solutions with `git diff fourline/token-budget..fourline/budget-chat`.
 
 ### Repair a failed CI run
 
-This example requires the [source build](#install-the-optional-runner). In an initialized project, check out the failed revision and save a redacted log as `../failed-step.txt`. Replace `src/orders.ts` with a tracked file relevant to the failure.
+Use the [v0.5.0 CLI](#install-the-optional-runner) or newer. In an initialized project, check out the failed revision and save a redacted log as `../failed-step.txt`. Replace `src/orders.ts` with a tracked file relevant to the failure.
 
 ```sh
 fourline ci fix-orders --log ../failed-step.txt --include src/orders.ts --provider manual
@@ -91,9 +91,9 @@ Download the source. Copy [skills/fourline/](skills/fourline/) to `.claude/skill
 
 Try this in a test project using the assistant of your choice.
 
-> Use Fourline in guided mode. Give free standard shipping at exactly 5,000 cents. Keep the 450-cent fee below that and free shipping above it. Add a regression test. Start with the story and stop for my approval.
+> Use Fourline in guided mode. Add a token budget check to canRun. With 1,000 tokens left, allow 999 and 1,000 but block 1,001. Add tests. Start with the story and stop for my approval.
 
-Expect three examples at 4,999, 5,000 and 5,001 cents. The assistant should wait before planning. Inspect each subsequent decision before agreeing. [Walk through all four decisions](docs/skills.md#try-it-in-a-project).
+Use the [sample function](docs/skills.md#try-it-in-a-project) or the agent project created by the demo. The assistant should wait before planning. Inspect each subsequent decision before agreeing.
 
 | Decision | Inspect before continuing |
 | --- | --- |
@@ -143,10 +143,10 @@ If you cloned the repository, run the demo from the Fourline folder after `npm c
 npm run demo
 ```
 
-1. **Story** defines a 450-cent fee below 5,000 cents and free shipping from 5,000 cents onward.
-2. **Plan** selects the shipping function and tests for 4,999, 5,000 and 5,001 cents.
-3. **Checks** catch a 450-cent charge at exactly 5,000. The repair changes `>` to `>=`. The repaired patch needs a fresh approval. All three tests then pass.
-4. **Commit** records the reviewed tree on `fourline/free-shipping`. The original checkout stays on `main`.
+1. **Story** defines which AI requests the sample agent should allow with 1,000 tokens left.
+2. **Plan** selects `agent.mjs` and `agent.test.mjs`. Cover requests for 999, 1,000 and 1,001 tokens.
+3. **Checks** reveal that `requested < remaining` blocks an exact fit. The repair changes `<` to `<=`. The updated patch needs fresh approval before the three tests pass.
+4. **Commit** records the reviewed tree on `fourline/token-budget`. The original checkout stays on `main`.
 
 Open **Dashboard** and choose **Activity** to follow the decisions. Under **Overview**, compare both attempts. The **Artifacts** directory holds `job.json`, `checks-1.log`, `checks-2.log` and `changes.patch`. In your own projects, treat these as private. They may contain code or command output.
 
@@ -155,27 +155,27 @@ Open **Dashboard** and choose **Activity** to follow the decisions. Under **Over
 Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. Install the published version to use `fourline` across projects.
 
 ```sh
-npm install --global --ignore-scripts fourline@0.4.0
+npm install --global --ignore-scripts fourline@0.5.0
 fourline --version
 fourline demo
 fourline board --sample --open
 ```
 
-If public npm is unavailable, install the same CLI from the [GitHub release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.4.0). This download needs no GitHub login.
+If public npm is unavailable, install the same CLI from the [GitHub release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.5.0). This download needs no GitHub login.
 
 **On Windows**, [verify the GitHub archive in PowerShell](docs/quickstart.md#verify-the-cli-download-in-powershell) against `SHA256SUMS.txt` from the same release. Stop if the filename is missing or the digest differs. Install the verified local file as shown in the guide.
 
 For a direct install from GitHub, use the release URL.
 
 ```sh
-npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz
+npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.5.0/mahmoudali-lab-fourline-0.5.0.tgz
 ```
 
 **GitHub Packages** is an alternative for teams using its npm registry. GitHub requires authentication even for public npm packages. Use a classic personal access token with `read:packages` at the password prompt. Keep tokens out of commands and repository files.
 
 ```sh
 npm login --scope=@mahmoudali-lab --auth-type=legacy --registry=https://npm.pkg.github.com
-npm install --global --ignore-scripts @mahmoudali-lab/fourline@0.4.0
+npm install --global --ignore-scripts @mahmoudali-lab/fourline@latest
 ```
 
 **Build from source** in a Fourline checkout to try unreleased changes.
@@ -183,7 +183,7 @@ npm install --global --ignore-scripts @mahmoudali-lab/fourline@0.4.0
 ```sh
 npm ci
 npm pack
-npm install --global ./mahmoudali-lab-fourline-0.4.0.tgz --ignore-scripts
+npm install --global ./mahmoudali-lab-fourline-0.5.0.tgz --ignore-scripts
 fourline --version
 ```
 
@@ -249,9 +249,7 @@ fourline status
 fourline board --open
 ```
 
-### Approval safeguards in the source build
-
-These features are available in this checkout. The published v0.4.0 package predates them.
+### Approval safeguards
 
 **Require another model to review the code.** To build with Claude Code and require Codex review, start a new job with both CLIs authenticated.
 
@@ -264,9 +262,9 @@ Fourline checks that the reviewer comes from another model family. For two model
 
 **Catch changes to a GitHub issue.** For imported jobs, the CLI checks the title and body before accepting approvals and publishing. If they change, use `fourline show gh-42` to locate the private diff. After reading it, use `fourline refresh gh-42` to start a new revision with fresh approvals. The previous branch and edits stay intact. See [issue recovery](docs/operations.md#when-a-github-issue-changes).
 
-### Check isolation, usage and CI repairs in the source build
+### Check isolation, usage and CI repairs
 
-Run `npm ci` in this checkout and use the built CLI. The stable v0.4.0 download predates these controls. See [setup, examples and limits](docs/runner-controls.md).
+See [setup, examples and limits](docs/runner-controls.md) for the v0.5.0 runner.
 
 | Task | How to start |
 | --- | --- |

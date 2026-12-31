@@ -1,6 +1,6 @@
 # Run isolated checks, measure usage and repair CI failures
 
-These commands are in the source build. The published v0.4.0 runner predates them. From this checkout run `npm ci`, then use `node /absolute/path/to/Fourline/dist/cli.js` wherever you see `fourline`. Verify the executable with `fourline ci --help` and `fourline usage --help`. Both should print a command signature.
+These commands require Fourline v0.5.0 or later. If building from source, run `npm ci`, then use `node /absolute/path/to/Fourline/dist/cli.js` wherever you see `fourline`. Verify the executable with `fourline ci --help` and `fourline usage --help`. Both should print a command signature.
 
 Run the remaining commands in a trusted application with a Git commit. Use `fourline init` once if needed. Inspect `.fourline/config.json` before creating a job. New jobs snapshot the configuration. Existing jobs keep their settings.
 

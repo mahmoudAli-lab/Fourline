@@ -7,47 +7,53 @@ import { requireThat, type Role } from "./model.js";
 import { defaults, Project } from "./project.js";
 import type { Invoke } from "./providers.js";
 
+const underBudget = "test('under budget', () => assert.equal(canRun(999, 1000), true));";
+
 const responses: Partial<Record<Role, unknown>> = {
   intake: {
     decision: "accept",
     risk: "medium",
     area: "backend",
-    summary: "The shipping rule excludes the threshold.",
+    summary: "The agent currently accepts every request. Check the remaining token budget first.",
   },
   story:
-    "As a shopper I receive free shipping from 5,000 cents.\n\n- AC1. 4,999 costs 450.\n- AC2. 5,000 costs zero.\n- AC3. 5,001 remains free.",
-  plan: "Use an inclusive comparison in shippingFee. Keep integer cents and test below, at and above the threshold.",
+    "As an agent operator I want to block requests that exceed the remaining budget.\n\nWith 1,000 tokens left:\n- AC1. Allow 999 tokens.\n- AC2. Allow 1,000 tokens.\n- AC3. Block 1,001 tokens.",
+  plan: "Update canRun in agent.mjs. Test requests below, at and above the budget in agent.test.mjs. No model call is needed.",
   backend: {
-    summary: "Document the threshold. The comparison still needs checking.",
+    summary: "Compare the requested tokens with the remaining budget before allowing a request.",
     edits: [
       {
-        path: "shipping.mjs",
-        before: "export function",
-        after: "// Free from 5,000 cents.\nexport function",
+        path: "agent.mjs",
+        before: "return true;",
+        after: "return requested < remaining;",
       },
     ],
   },
   tests: {
-    summary: "Add a regression test at the exact boundary.",
+    summary: "Keep the existing under-budget test and cover an exact fit and an overrun.",
     edits: [
       {
-        path: "shipping.test.mjs",
-        before: "test('above'",
-        after: "test('exact', () => assert.equal(shippingFee(5000), 0));\ntest('above'",
+        path: "agent.test.mjs",
+        before: underBudget,
+        after: [
+          underBudget,
+          "test('exact fit', () => assert.equal(canRun(1000, 1000), true));",
+          "test('over budget', () => assert.equal(canRun(1001, 1000), false));",
+        ].join("\n"),
       },
     ],
   },
   repair: {
-    summary: "Include the exact threshold.",
-    edits: [{ path: "shipping.mjs", before: "totalCents > 5000", after: "totalCents >= 5000" }],
+    summary: "Allow requests that use exactly the remaining tokens.",
+    edits: [{ path: "agent.mjs", before: "requested < remaining", after: "requested <= remaining" }],
   },
   review: {
-    summary: "The staged comparison and three boundary tests match AC1–AC3.",
-    planChanges: "The repair completed the planned comparison. No extra scope.",
+    summary: "The agent accepts an exact fit and rejects an overrun. All three cases match AC1–AC3.",
+    planChanges: "The repair made the comparison inclusive. No extra files changed.",
     verdict: "pass",
   },
   security: {
-    summary: "Only a comparison changed. No new data access or logging.",
+    summary: "Local comparison of validated token counts only. No API calls or credentials.",
     verdict: "pass",
   },
 };
@@ -60,7 +66,7 @@ const fixture: Invoke = (_job, role) => {
 export async function demo(dir?: string) {
   const path =
     dir === undefined
-      ? join(realpathSync(mkdtempSync(join(tmpdir(), "fourline-"))), "shop")
+      ? join(realpathSync(mkdtempSync(join(tmpdir(), "fourline-"))), "agent")
       : resolve(dir);
   requireThat(!stat(path), path + " exists. Choose a new directory with demo --dir.");
   for (let p = dirname(path); ; p = dirname(p)) {
@@ -81,37 +87,41 @@ export async function demo(dir?: string) {
   }))
     git(root, "config", "--local", k, v);
   atomic(
-    join(root, "shipping.mjs"),
-    "export function shippingFee(totalCents) {\n  return totalCents > 5000 ? 0 : 450;\n}\n",
+    join(root, "agent.mjs"),
+    "export function canRun(requested, remaining) {\n  return true;\n}\n",
   );
   atomic(
-    join(root, "shipping.test.mjs"),
+    join(root, "agent.test.mjs"),
     [
       "import assert from 'node:assert/strict';",
       "import test from 'node:test';",
-      "import { shippingFee } from './shipping.mjs';",
+      "import { canRun } from './agent.mjs';",
       "",
-      "test('below', () => assert.equal(shippingFee(4999), 450));",
-      "test('above', () => assert.equal(shippingFee(5001), 0));",
+      underBudget,
       "",
     ].join("\n"),
   );
   atomic(
     join(root, ".fourline", "config.json"),
-    json({ ...defaults("node"), checks: [["{node}", "--test", "shipping.test.mjs"]] }),
+    json({ ...defaults("node"), checks: [["{node}", "--test", "agent.test.mjs"]] }),
   );
-  atomic(join(root, ".fourline", "context.md"), "Use whole cents. Keep the public API stable.\n");
+  atomic(
+    join(root, ".fourline", "context.md"),
+    "Inputs are validated nonnegative integer token counts. Keep canRun pure.\n",
+  );
   git(root, "add", ".");
-  git(root, "commit", "-m", "Set up shipping example");
+  git(root, "commit", "-m", "Set up the sample AI agent");
   const project = new Project(root),
-    id = "free-shipping";
+    id = "token-budget";
   let job = await create(
     project,
     id,
-    "Offer free shipping at 5,000 cents or more. Keep the 450-cent fee below that.",
-    { include: ["shipping.mjs", "shipping.test.mjs"] },
+    "Block AI requests over the remaining token budget. Allow an exact fit.",
+    { include: ["agent.mjs", "agent.test.mjs"] },
   );
-  console.log("Offline demo • scripted responses and approvals • real Git and Node tests");
+  console.log("Fourline • AI software factory • offline demo");
+  console.log("Task     " + job.request);
+  console.log("Scripted model responses and approvals • real Git and Node tests");
   for (const step of [undefined, "story", "plan", "checks", "checks", "commit"]) {
     job = await operate(project, id, { step, fixture });
     console.log(
@@ -119,11 +129,13 @@ export async function demo(dir?: string) {
     );
     if (step === "checks") {
       const result = job.history.findLast((event) => event.action === "checks");
-      if (result?.passed === false && job.stage === "approve-checks")
-        console.log("  FAIL     At 5,000 cents the shopper paid 450. Recheck the repaired patch.");
+      if (result?.passed === false && job.stage === "approve-checks") {
+        console.log("  FAIL     The agent blocked 1,000 tokens with 1,000 left.");
+        console.log("  REPAIR   Change < to <= and review the patch again.");
+      }
       if (result?.passed === true)
         console.log(
-          "  PASS     Below, at and above the threshold. Review the tested tree " +
+          "  PASS     All 3 cases passed. Review the tested tree " +
             job.verifiedTree?.slice(0, 10) +
             ".",
         );

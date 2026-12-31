@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## [0.5.0](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.5.0)
 
-- Imported GitHub issues now pause approvals and publication when their title or body changes. A refreshed job keeps the previous revision available. [PR #5](https://github.com/mahmoudAli-lab/Fourline/pull/5)
-- The runner can require independent review, including a different model family for CLI routes. A passing review must match the current tree and round. [Provider setup](docs/providers.md#require-an-independent-reviewer)
-- The source demo explains the failed boundary check and prints the verified tree after repair. The README includes a 30-second walkthrough and a one-command trial of the GitHub release.
-- Maintainers can prepare and test an unscoped npm archive separately from the GitHub package. Preparing an archive does not publish it.
+- Run `npx fourline demo` to build a token budget check for a sample AI agent. The new [30-second walkthrough](assets/fourline-demo.gif) shows planning, a failing test, repair, review and a local commit. The demo scripts the approvals and model responses.
+- Imported GitHub issues pause approvals and publication when their title or body changes. A refreshed job keeps the previous revision available. [Issue recovery](docs/operations.md#when-a-github-issue-changes)
+- The runner can require [independent review](docs/providers.md#require-an-independent-reviewer). A passing review must match the current tree and round.
+- Choose [Docker for checks](docs/runner-controls.md), track token usage and cost, set job limits or turn a failed CI run into a separate repair job. Existing version 1 configurations remain supported.
+- Search the dashboard by changed file path and use Escape to clear a search. The CLI suggests a first job in empty projects.
+- The [setup guide](docs/quickstart.md) covers Windows archive verification and reopening demo folders with spaces. Earlier demo repositories keep their original job names.
 
 ## [0.4.0](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.4.0)
 
