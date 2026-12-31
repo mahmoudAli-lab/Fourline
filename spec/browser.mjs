@@ -30,15 +30,36 @@ window.addEventListener("load",()=>{
  check(count(".job")===2,"waiting");
  one(".job:last-child").click();
  check(one("h2").textContent.includes("invoices"),"selection");
+ const input=one("#search");
+ const invoiceSelected=()=>one('.job[aria-pressed=true] .mono')?.textContent==="#146";
+ function pressEscape(){
+  document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+ }
+ input.value="invoices";input.dispatchEvent(new Event("input"));
+ one("#theme").focus();pressEscape();
+ check(input.value==="invoices" && count(".job")===1 && invoiceSelected(),"Escape outside search");
+ input.focus();pressEscape();
+ check(input.value==="" && document.activeElement===input,"Escape clears search and keeps focus");
+ check(count(".job")===2 && one('[data-filter=wait]').getAttribute("aria-pressed")==="true","Escape keeps the status filter");
+ check(invoiceSelected(),"Escape keeps the selected job");
+ pressEscape();
+ check(invoiceSelected() && document.activeElement===input,"Escape with an empty search");
  one('[data-filter=bad]').click();
  check(count(".job")===1 && one(".stopped"),"blocked");
- const input=one("#search");
  input.value="missing";input.dispatchEvent(new Event("input"));
  check(!count(".job"),"empty result");
  one(".reset").click();
  check(count(".job")===6,"reset");
+ input.value="cHeCkOuT.cs";input.dispatchEvent(new Event("input"));
+ check(count(".job")===1 && one(".job .mono").textContent==="#148","changed file search");
+ input.value="tests/orders/";input.dispatchEvent(new Event("input"));
+ check(count(".job")===1 && one(".job .mono").textContent==="#148","changed directory search");
+ input.value="simultaneous requests";input.dispatchEvent(new Event("input"));
+ check(!count(".job"),"do not search private notes");
+ input.value="";input.dispatchEvent(new Event("input"));
+ check(count(".job")===6,"clear search");
  input.value="#146";input.dispatchEvent(new Event("input"));
- check(count(".job")===1,"issue search");
+ check(count(".job")===1 && one(".job .mono").textContent==="#146","issue without changed paths");
  fit();
  document.documentElement.dataset.test="passed";
 });
