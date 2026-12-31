@@ -137,7 +137,7 @@ footer{padding:18px 0 30px;line-height:1.6}
  <div class="workspace">
   <aside class="panel" aria-label="Job queue">
    <div class="row queue-head"><h3>Job queue</h3><span id="count"></span></div>
-   <div class="search" id="searchBox"><input id="search" type="search" aria-label="Search jobs" placeholder="Title, ID, branch or file path"></div>
+   <div class="search" id="searchBox"><input id="search" type="search" aria-label="Search jobs" aria-keyshortcuts="Escape" placeholder="Title, ID, branch or file path"></div>
    <div id="jobs" class="jobs"></div>
   </aside>
   <article class="panel" id="details" aria-live="polite"></article>
@@ -375,7 +375,16 @@ $("theme").onclick=()=>{
  document.documentElement.dataset.theme=dark?"dark":"light";$("theme").setAttribute("aria-pressed",String(dark));
  $("theme").replaceChildren(icon(dark?"sun":"moon"));
 };
-$("searchBox").prepend(icon("search"));$("search").oninput=display;display();
+$("searchBox").prepend(icon("search"));
+const search=$("search");
+search.oninput=display;
+search.onkeydown=e=>{
+ if(e.key!=="Escape"||e.isComposing||!search.value)return;
+ e.preventDefault();
+ search.value="";
+ display();
+};
+display();
 </script>
 </body>
 </html>
