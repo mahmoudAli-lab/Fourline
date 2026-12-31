@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readdirSync, writeFileSync } from "node:fs";
-import { read, repo, sandbox, pass } from "./support.mjs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { offline, read, repo, sandbox, pass } from "./support.mjs";
 import { parse } from "../dist/providers.js";
 import { matches, allowed } from "../dist/workspace.js";
 
@@ -27,6 +27,18 @@ test("dashboard sample embeds branding and all six jobs without a repository", (
   failAt(space, "board", "--sample", "--output", target + ".txt");
   failAt(space, "board", "--sample", "--details");
   assert.equal(read(target), html);
+});
+
+test("empty status suggests a first job without creating it or calling a provider", (t) => {
+  const p = repo(t, { provider: "manual" });
+  const calls = offline(p, {});
+  const output = p.run("status");
+  assert.match(output, /No jobs yet\./);
+  assert.match(output, /^fourline new readme "Add setup steps to README\.md"$/m);
+  assert.deepEqual(JSON.parse(p.run("status", "--json")), []);
+  const jobs = join(p.data, "jobs");
+  assert.deepEqual(existsSync(jobs) ? readdirSync(jobs) : [], []);
+  assert.deepEqual(calls(), []);
 });
 
 test("private review notes escape markup and never enter the default dashboard or JSON status", (t) => {
