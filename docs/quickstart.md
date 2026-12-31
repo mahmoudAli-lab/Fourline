@@ -57,6 +57,24 @@ Expect `0.4.0`. Use the filename printed by `npm pack` for later versions. The a
 
 **Run from the checkout** if you prefer to avoid a global install. Replace `fourline` with `node /absolute/path/to/Fourline/dist/cli.js`. For example, in PowerShell run `node "C:/Tools/Fourline/dist/cli.js" -C "C:/Work/Shop" status`.
 
+### Verify the CLI download in PowerShell
+
+For a prebuilt CLI, download [the archive](https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz) and [SHA256SUMS.txt](https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/SHA256SUMS.txt) from the same **v0.4.0** release. Save both in an empty folder and open PowerShell there. Run this block before installing.
+
+```powershell
+$file = 'mahmoudali-lab-fourline-0.4.0.tgz'
+$hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+$sums = Get-Content -LiteralPath .\SHA256SUMS.txt -ErrorAction Stop
+if ($sums -cnotcontains "$hash  $file") {
+    throw "Stop. Missing filename or SHA-256 mismatch for $file."
+}
+"Verified $file"
+```
+
+Only after you see `Verified mahmoudali-lab-fourline-0.4.0.tgz`, install the checked file with `npm install --global --ignore-scripts ./mahmoudali-lab-fourline-0.4.0.tgz`. If the filename is missing, the digest differs or either file cannot be read, **stop and do not install**. Download both files again from the same release.
+
+To try the failure case, copy both files to a separate test folder. Replace the archive there with a text file of the same name and rerun the block in that folder. It should stop with a mismatch and never print `Verified`.
+
 ### Upgrading from 0.3
 
 Finish or stop any active runner process before switching versions. Use `fourline --version` and check `Get-Command fourline -All` in PowerShell or `type -a fourline` in Bash if an older command wins on PATH. The CLI retains version 1 configuration, job JSON, worktrees and existing skill copies. Avoid running two versions against the same project. Review `fourline status` and run `fourline run ID` to refresh any pending manual prompt before requesting a fresh reply. For existing jobs, review any stored check commands that depend on a specific interpreter.
