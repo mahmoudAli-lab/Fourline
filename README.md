@@ -120,6 +120,8 @@ Open **Dashboard** and choose **Activity** to follow the decisions. Under **Over
 
 Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. Install the published version to use `fourline` across projects.
 
+**Windows download verification.** Before installing, [check the archive in PowerShell](docs/quickstart.md#verify-the-cli-download-in-powershell) against `SHA256SUMS.txt` from the same release. Stop if the filename is missing or the digest differs.
+
 ```sh
 npm install --global --ignore-scripts fourline@0.4.0
 fourline --version
