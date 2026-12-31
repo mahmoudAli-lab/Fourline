@@ -9,12 +9,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-const archive = resolve(process.argv[2] ?? "fourline-0.4.0.tgz");
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const archive = resolve(process.argv[2] ?? `fourline-${version}.tgz`);
 const bytes = readFileSync(archive);
 const pkg = JSON.parse(
   execFileSync("tar", ["-xOzf", archive, "package/package.json"], { encoding: "utf8" }),
 );
 assert.equal(pkg.name, "fourline");
+assert.equal(pkg.version, version);
 assert.ok(["./dist/cli.js", "dist/cli.js"].includes(pkg.bin.fourline));
 assert.equal(pkg.scripts, undefined);
 assert.equal(pkg.dependencies, undefined);
@@ -70,7 +72,7 @@ try {
   const repo = stdout.match(/^Demo repo +(.+?)\s*$/m)?.[1];
   const dashboard = fileURLToPath(stdout.match(/^Dashboard +(file:.*)$/m)[1].trim());
   const job = JSON.parse(
-    readFileSync(join(repo, ".git", "fourline", "jobs", "free-shipping", "job.json"), "utf8"),
+    readFileSync(join(repo, ".git", "fourline", "jobs", "token-budget", "job.json"), "utf8"),
   );
   assert.equal(job.stage, "committed");
   assert.deepEqual(
@@ -84,7 +86,7 @@ try {
     }).trim(),
     job.verifiedTree,
   );
-  assert.match(readFileSync(dashboard, "utf8"), /free-shipping/);
+  assert.match(readFileSync(dashboard, "utf8"), /token-budget/);
   console.log(
     `npx fourline demo passed with ${pkg.name}@${pkg.version} from a temporary registry. Failed check, repair, verified commit and dashboard confirmed.`,
   );

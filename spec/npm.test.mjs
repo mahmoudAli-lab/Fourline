@@ -6,9 +6,11 @@ import { publicManifest } from "../pack-npm.mjs";
 const source = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 test("the public CLI and GitHub package keep separate identities and the same executable", () => {
-  const pkg = publicManifest({ ...source, version: "0.4.0" });
+  const pkg = publicManifest(source);
   assert.equal(source.name, "@mahmoudali-lab/fourline");
   assert.equal(pkg.name, "fourline");
+  assert.equal(pkg.version, source.version);
+  assert.equal(pkg.description, source.description);
   assert.deepEqual(pkg.bin, { fourline: "./dist/cli.js" });
   assert.equal(pkg.scripts, undefined);
   assert.equal(pkg.devDependencies, undefined);
@@ -21,14 +23,13 @@ test("the public CLI and GitHub package keep separate identities and the same ex
 });
 
 test("repackaging stops on a package, version, runtime or dependency mismatch", () => {
-  const current = { ...source, version: "0.4.0" };
   for (const edit of [
     { name: "another-cli" },
-    { version: "0.4.1" },
+    { version: "0.0.0-invalid" },
     { bin: {} },
     { type: "commonjs" },
     { dependencies: { helper: "1.0.0" } },
   ]) {
-    assert.throws(() => publicManifest({ ...current, ...edit }), /Unexpected Fourline/);
+    assert.throws(() => publicManifest({ ...source, ...edit }), /Unexpected Fourline/);
   }
 });
