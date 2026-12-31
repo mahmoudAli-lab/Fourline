@@ -8,7 +8,7 @@ Fourline uses one text request per role. The default provider is `manual`, which
 2. Select the tracked files needed to solve the task. This example runs from the demo repository printed by `fourline demo`.
 
 ```sh
-fourline new threshold "Free shipping at or above 5000 cents. Add an exact boundary test." --provider manual --include shipping.mjs --include shipping.test.mjs
+fourline new threshold "Add a token budget check to canRun. Allow requests up to and including the remaining budget. Test all three cases." --provider manual --include agent.mjs --include agent.test.mjs
 fourline run threshold
 ```
 
@@ -30,7 +30,7 @@ The intake response could look like this.
   "decision": "accept",
   "risk": "medium",
   "area": "backend",
-  "summary": "shipping.mjs excludes the exact boundary. Add a regression test in shipping.test.mjs."
+  "summary": "The agent accepts all requests. Add a budget check in agent.mjs and test an exact fit and an overrun."
 }
 ```
 
@@ -43,7 +43,7 @@ Install [Codex CLI](https://developers.openai.com/codex/cli/) and authenticate w
 ```sh
 codex login
 codex login status
-fourline new boundary "Fix the shipping threshold and add tests" --provider codex
+fourline new boundary "Add a token budget check to canRun. Allow requests up to and including the remaining budget. Test all three cases." --provider codex
 fourline run boundary
 ```
 
@@ -54,7 +54,7 @@ Fourline runs `codex exec --ephemeral --sandbox read-only --json -` with the pro
 Install [Claude Code](https://code.claude.com/docs/en/quickstart). Start `claude` interactively in a trusted directory once and complete its authentication steps. Exit that session before using automated mode.
 
 ```sh
-fourline new boundary "Fix the shipping threshold and add tests" --provider claude
+fourline new boundary "Add a token budget check to canRun. Allow requests up to and including the remaining budget. Test all three cases." --provider claude
 fourline run boundary
 ```
 
@@ -74,11 +74,11 @@ These modes send the assembled prompt to the selected provider. They have no fil
 Inject credentials through your shell’s secret manager or CI secret store. Fourline does not read `.env` files. Never put tokens in the task, command arguments, code, Git or issue. A private application may require an approved enterprise gateway. You can use the command adapter for that.
 
 ```sh
-fourline new threshold "Include the exact shipping threshold and add a test" --provider openai --include shipping.mjs --include shipping.test.mjs
+fourline new threshold "Add a token budget check to canRun. Allow requests up to and including the remaining budget. Test all three cases." --provider openai --include agent.mjs --include agent.test.mjs
 fourline run threshold
 ```
 
-The OpenAI adapter requests `store: false`. Check each service’s data-use and retention policies before sending anything. The CLI records supplied token counts or reported cost when available. The source build supports [optional price estimates and per-job limits](runner-controls.md#track-usage-and-set-limits). HTTP failures require manual recovery.
+The OpenAI adapter requests `store: false`. Check each service’s data-use and retention policies before sending anything. The CLI records supplied token counts or reported cost when available. Fourline v0.5.0 supports [optional price estimates and per-job limits](runner-controls.md#track-usage-and-set-limits). HTTP failures require manual recovery.
 
 ## Mix and change providers
 
@@ -106,7 +106,7 @@ fourline run threshold
 
 ## Require an independent reviewer
 
-The source build supports `--independent-review` on `new` and `sync`. Set it before starting a job. A reviewer selected with `--reviewer` alone controls routing. Add the flag to enforce separation.
+Fourline v0.5.0 supports `--independent-review` on `new` and `sync`. Set it before starting a job. A reviewer selected with `--reviewer` alone controls routing. Add the flag to enforce separation.
 
 ```sh
 fourline new dates "Reject invalid date ranges and add tests" --provider claude --reviewer codex --independent-review
@@ -167,12 +167,12 @@ The `{node}` placeholder uses the same Node executable as Fourline. The [example
 
 ```json
 {
-  "summary": "Qualify the exact threshold for free standard shipping.",
+  "summary": "Allow a request only when its token count fits the remaining budget.",
   "edits": [
     {
-      "path": "shipping.mjs",
-      "before": "totalCents > 5000",
-      "after": "totalCents >= 5000"
+      "path": "agent.mjs",
+      "before": "return true;",
+      "after": "return requested <= remaining;"
     }
   ]
 }

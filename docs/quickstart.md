@@ -32,46 +32,46 @@ Run `npm run board` to explore six fictional jobs, then run the exercise below t
 npm run demo
 ```
 
-Expect a local `free-shipping` job at `committed` in round 2. The demo creates a fresh temporary directory on every run. It never uses an AI token. Open the printed dashboard URL in your browser. The two check attempts show the original failure and the successful repair.
+Expect a local `token-budget` job at `committed` in round 2. The demo creates a fresh temporary directory on every run. It never uses an AI token. Open the printed dashboard URL in your browser. The two check attempts show the original failure and the successful repair.
 
 Use the directory printed after **Demo repo** in the commands below.
 
 ```sh
-git -C "/path/to/shop" status --short
-git -C "/path/to/shop" diff main..fourline/free-shipping
+git -C "/path/to/agent" status --short
+git -C "/path/to/agent" diff main..fourline/token-budget
 ```
 
-The first command should print nothing. The second shows an inclusive comparison and a new test at exactly 5,000 cents. The main branch still has the old behavior, so you can also try the task with a real model.
+The first command should print nothing. The second shows the new `requested <= remaining` check and tests for an exact fit and an overrun. The original branch still accepts all requests, so you can also try the task with a real model.
 
 ### Reopen a demo from a path with spaces
 
-**Create the demo once.** From the Fourline checkout, run this in Bash or PowerShell. Fourline creates `demo shop` next to the checkout. Keep the quotes around the path and choose a location outside any Git repository or symlinked folder.
+**Create the demo once.** From the Fourline checkout, run this in Bash or PowerShell. Fourline creates `demo agent` next to the checkout. Keep the quotes around the path and choose a location outside any Git repository or symlinked folder.
 
 ```sh
-node dist/cli.js demo --dir "../demo shop"
+node dist/cli.js demo --dir "../demo agent"
 ```
 
-If the folder already exists, leave it intact. If it contains your demo, skip creation and reopen it below. For a fresh run, replace `demo shop` with an unused name such as `demo shop 2` in both steps.
+If the folder already exists, leave it intact. If it contains your demo, skip creation and reopen it below. For a fresh run, replace `demo agent` with an unused name such as `demo agent 2` in both steps.
 
-**Reopen it later.** In a new terminal, return to the Fourline checkout. Use `--project` (or `-C`) to select the saved repository. For a previous temporary demo, set `shop` to the path printed after **Demo repo** while that folder still exists.
+**Reopen it later.** In a new terminal, return to the Fourline checkout. Use `--project` (or `-C`) to select the saved repository. For a previous temporary demo, set `agent` to the path printed after **Demo repo** while that folder still exists.
 
 **Bash**
 
 ```bash
-shop="../demo shop"
-node dist/cli.js --project "$shop" board --open
-node dist/cli.js --project "$shop" show free-shipping
+agent="../demo agent"
+node dist/cli.js --project "$agent" board --open
+node dist/cli.js --project "$agent" show token-budget
 ```
 
 **PowerShell**
 
 ```powershell
-$shop = Join-Path '..' 'demo shop'
-node dist/cli.js --project "$shop" board --open
-node dist/cli.js --project "$shop" show free-shipping
+$agent = Join-Path '..' 'demo agent'
+node dist/cli.js --project "$agent" board --open
+node dist/cli.js --project "$agent" show token-budget
 ```
 
-If the browser stays closed, open the URL printed by `board`. In **Overview → Check history**, attempt 1 failed and attempt 2 passed. The `show` command should report `free-shipping` as `committed` in round 2 with the same commit ID as the original run.
+If the browser stays closed, open the URL printed by `board`. In **Overview → Check history**, attempt 1 failed and attempt 2 passed. The `show` command should report `token-budget` as `committed` in round 2 with the same commit ID as the original run.
 
 ## 3. Choose how to run Fourline
 
@@ -79,20 +79,20 @@ If the browser stays closed, open the URL printed by `board`. In **Overview → 
 
 ```sh
 npm pack
-npm install --global ./mahmoudali-lab-fourline-0.4.0.tgz --ignore-scripts
+npm install --global ./mahmoudali-lab-fourline-0.5.0.tgz --ignore-scripts
 fourline --version
 ```
 
-Expect `0.4.0`. Use the filename printed by `npm pack` for later versions. The archive includes the compiled CLI, role instructions, all 12 skills and dashboard assets. You can install it with `--offline` on another machine with Node and npm.
+Expect `0.5.0`. Use the filename printed by `npm pack` for later versions. The archive includes the compiled CLI, role instructions, all 12 skills and dashboard assets. You can install it with `--offline` on another machine with Node and npm.
 
 **Run from the checkout** if you prefer to avoid a global install. Replace `fourline` with `node /absolute/path/to/Fourline/dist/cli.js`. For example, in PowerShell run `node "C:/Tools/Fourline/dist/cli.js" -C "C:/Work/Shop" status`.
 
 ### Verify the CLI download in PowerShell
 
-For a prebuilt CLI, download [the archive](https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz) and [SHA256SUMS.txt](https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/SHA256SUMS.txt) from the same **v0.4.0** release. Save both in an empty folder and open PowerShell there. Run this block before installing.
+For a prebuilt CLI, download [the archive](https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.5.0/mahmoudali-lab-fourline-0.5.0.tgz) and [SHA256SUMS.txt](https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.5.0/SHA256SUMS.txt) from the same **v0.5.0** release. Save both in an empty folder and open PowerShell there. Run this block before installing.
 
 ```powershell
-$file = 'mahmoudali-lab-fourline-0.4.0.tgz'
+$file = 'mahmoudali-lab-fourline-0.5.0.tgz'
 $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
 $sums = Get-Content -LiteralPath .\SHA256SUMS.txt -ErrorAction Stop
 if ($sums -cnotcontains "$hash  $file") {
@@ -101,7 +101,7 @@ if ($sums -cnotcontains "$hash  $file") {
 "Verified $file"
 ```
 
-Only after you see `Verified mahmoudali-lab-fourline-0.4.0.tgz`, install the checked file with `npm install --global --ignore-scripts ./mahmoudali-lab-fourline-0.4.0.tgz`. If the filename is missing, the digest differs or either file cannot be read, **stop and do not install**. Download both files again from the same release.
+Only after you see `Verified mahmoudali-lab-fourline-0.5.0.tgz`, install the checked file with `npm install --global --ignore-scripts ./mahmoudali-lab-fourline-0.5.0.tgz`. If the filename is missing, the digest differs or either file cannot be read, **stop and do not install**. Download both files again from the same release.
 
 To try the failure case, copy both files to a separate test folder. Replace the archive there with a text file of the same name and rerun the block in that folder. It should stop with a mismatch and never print `Verified`.
 
@@ -157,10 +157,10 @@ fourline new dates "Reject end dates earlier than start dates. Allow equal dates
 fourline run dates
 ```
 
-For the shipping demo project, use this self-contained alternative in the printed demo repository. The demo repository defaults to manual responses. Swap `manual` for `codex` or `claude` to try an authenticated CLI.
+To try the same feature with your assistant, run these commands in the printed demo repository. The demo repository defaults to manual responses. Swap `manual` for `codex` or `claude` to try an authenticated CLI.
 
 ```sh
-fourline new boundary "Give free standard shipping at 5000 cents or more. Preserve the 450-cent fee below that and add a boundary test." --provider manual --include shipping.mjs --include shipping.test.mjs
+fourline new boundary "Add a token budget check to canRun. With 1,000 tokens left, allow 999 and 1,000 but block 1,001. Add tests." --provider manual --include agent.mjs --include agent.test.mjs
 fourline run boundary
 ```
 

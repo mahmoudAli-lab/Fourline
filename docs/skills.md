@@ -29,7 +29,7 @@ Copy the desired subfolders from `skills/` to your project's `.agents/skills/` f
 | Guide | Request to try |
 | --- | --- |
 | [fourline](../skills/fourline/SKILL.md) | Guide a change from an issue to a reviewed local commit. |
-| [fourline-analyst](../skills/fourline-analyst/SKILL.md) | Identify ambiguity in this shipping ticket. |
+| [fourline-analyst](../skills/fourline-analyst/SKILL.md) | Identify ambiguity in this token budget request. |
 | [fourline-product-owner](../skills/fourline-product-owner/SKILL.md) | Turn this brief into observable acceptance criteria. |
 | [fourline-architect](../skills/fourline-architect/SKILL.md) | Map each approved criterion to a file, check and rollback plan. |
 | [fourline-backend](../skills/fourline-backend/SKILL.md) | Implement the approved retry behavior in our .NET service. |
@@ -43,15 +43,15 @@ Copy the desired subfolders from `skills/` to your project's `.agents/skills/` f
 
 ## Try it in a project
 
-Use the [shipping brief](../README.md#first-task) in a disposable checkout. For a chat-only exercise, paste this JavaScript function, tell the assistant that `node --test` is the project command and specify that neighboring cases are already covered.
+Use the [agent brief](../README.md#first-task) in a disposable checkout. For a chat-only exercise, paste this JavaScript function. Explain that both arguments are validated nonnegative token counts, that `node --test` runs the tests, and that only the under-budget case is covered.
 
 ```js
-export function shippingFee(cents) { return cents > 5000 ? 0 : 450; }
+export function canRun(requested, remaining) { return true; }
 ```
 
-1. **Story** — expect a 450-cent fee at 4,999 and no fee at 5,000 and 5,001. Correct any misunderstandings before accepting.
+1. **Story** — with 1,000 tokens left, allow requests for 999 and 1,000 tokens and block a request for 1,001. Correct any misunderstandings before accepting.
 2. **Plan** — inspect the proposed comparison and test files. Accept only the agreed scope.
-3. **Checks** — review the patch and commands. An exact-threshold test should fail before the fix and pass afterward. In chat, apply the reviewed patch yourself and share redacted test results. Say explicitly when a check has not run.
+3. **Checks** — review the patch and commands. The over-budget test should fail on the original function. Check that the implementation also allows an exact fit. In chat, apply the reviewed patch yourself and share redacted test results. Say explicitly when a check has not run.
 4. **Commit** — inspect the resulting diff, evidence and review. Decide whether to commit. A chat-only assistant can draft the message. Publication remains a separate human decision.
 
 For .NET use the solution's actual test command. For React use the project's noninteractive test script. For a mixed project approve both commands and their working directories. An assistant should never claim an unobserved pass.

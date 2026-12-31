@@ -6,7 +6,7 @@ Reviewed on 30 December 2026 against the source build with the P0 and P1 changes
 
 **Fourline takes an AI-proposed change through four human decisions and records which revision passed the checks.** A developer can stop after a local commit. The provider can change while the operator keeps the story, plan, test evidence and review history.
 
-Lead with one concrete example. In the [offline shipping demo](quickstart.md#2-preview-the-dashboard-and-run-the-offline-exercise), an exact boundary test exposes an error, a repair changes the comparison, and the original checkout stays clean. Show this before asking someone to configure a key, a provider or GitHub.
+Lead with one concrete example. In the [offline demo](quickstart.md#2-preview-the-dashboard-and-run-the-offline-exercise), an exact boundary test exposes an error, a repair changes the comparison, and the original checkout stays clean. Show this before asking someone to configure a key, a provider or GitHub.
 
 | Audience | First useful outcome | What to keep visible |
 | --- | --- | --- |
