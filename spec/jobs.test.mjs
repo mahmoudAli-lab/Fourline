@@ -7,9 +7,11 @@ import { change, cli, intake, json, pass, read, repo, sandbox, skip, write } fro
 test("offline demo repairs a real failed check and leaves the original checkout untouched", (t) => {
   const { space, runAt, failAt, gitAt } = sandbox(t);
   const root = join(space, "demo shop");
-  runAt(space, "demo", "--dir", root);
+  const output = runAt(space, "demo", "--dir", root);
   const files = join(root, ".git", "fourline", "jobs", "free-shipping");
   const job = json(join(files, "job.json"));
+  assert.match(output, /FAIL.*5,000.*450[\s\S]*PASS.*tested tree/);
+  assert.ok(output.includes(job.verifiedTree.slice(0, 10)));
   assert.equal(job.stage, "committed");
   const checks = job.history.filter((e) => e.action === "checks");
   assert.deepEqual(

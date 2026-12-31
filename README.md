@@ -1,8 +1,26 @@
-![Fourline — AI software factory](assets/fourline-banner.webp)
-
 # Fourline
 
-**Guide a change from a brief to a reviewed commit in Claude Code, Codex or a chat assistant.** Start with one Markdown skill. Add the optional TypeScript CLI when you need job history, isolated Git branches and enforced approvals.
+**Building toward audit-grade approval gates for AI-written code.**
+
+![Fourline in 30 seconds. Approve a story and plan, catch a shipping bug, recheck the repair, then inspect the local commit and both attempts on the dashboard.](assets/fourline-demo.gif)
+
+A $50 order should ship free. The first patch still charges $4.50. Watch the test fail, inspect the one-character repair and see why a new Git tree needs fresh approval. [Read the walkthrough](#try-a-real-git-workflow-offline).
+
+## Run the demo
+
+With Node.js 22.14+ and Git 2.31+, run [Fourline from npm](https://www.npmjs.com/package/fourline) in a terminal. No clone, account or API key is required.
+
+```sh
+npx fourline demo
+```
+
+Open the **Dashboard** link printed at the end. You should see two attempts, one failed and one passed. The demo scripts the approvals and model responses. Git, tests and the local commit run for real in a temporary repository. Nothing is pushed.
+
+**What you can verify today.** The CLI records approval times, Git tree IDs, commands and exit codes locally. It checks the reviewed tree again before committing. Local files can be edited, and the CLI does not authenticate the human approver. For formal sign-off, retain your team's protected pull request reviews and CI records. See the [roadmap](ROADMAP.md) for what remains.
+
+**Bring your own assistant.** Start with a Markdown skill in Claude Code, Codex or chat. Add the CLI for enforced gates and saved jobs. The [source build](#approval-safeguards-in-the-source-build) can also require a reviewer from a different model family.
+
+[Ask a question](https://github.com/mahmoudAli-lab/Fourline/discussions) · [Good first issues](https://github.com/mahmoudAli-lab/Fourline/contribute) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 [Start here](#start-with-one-skill) · [12 skills](docs/skills.md) · [Install the CLI](#install-the-optional-runner) · [Releases](https://github.com/mahmoudAli-lab/Fourline/releases) · [Dashboard](#explore-the-dashboard) · [Security](SECURITY.md) · [MIT](LICENSE)
 
@@ -85,25 +103,36 @@ The dashboard is a read-only HTML snapshot. Run the command again to refresh it.
 
 ## Try a real Git workflow offline
 
-From the same Fourline folder after `npm ci`, run the demo.
+If you cloned the repository, run the demo from the Fourline folder after `npm ci`. You can also use the [one-line npm command](#run-the-demo).
 
 ```sh
 npm run demo
 ```
 
-The demo creates a temporary Git repository. A test catches an incorrect shipping charge at the free-shipping threshold. A scripted repair updates the comparison, three tests pass, and a local branch records the result. The demo prints paths to the patch, check logs and HTML dashboard. The demo simulates model calls and approvals. Git and the tests run locally.
+1. **Story** defines a 450-cent fee below 5,000 cents and free shipping from 5,000 cents onward.
+2. **Plan** selects the shipping function and tests for 4,999, 5,000 and 5,001 cents.
+3. **Checks** catch a 450-cent charge at exactly 5,000. The repair changes `>` to `>=`. The repaired patch needs a fresh approval. All three tests then pass.
+4. **Commit** records the reviewed tree on `fourline/free-shipping`. The original checkout stays on `main`.
+
+Open **Dashboard** and choose **Activity** to follow the decisions. Under **Overview**, compare both attempts. The **Artifacts** directory holds `job.json`, `checks-1.log`, `checks-2.log` and `changes.patch`. In your own projects, treat these as private. They may contain code or command output.
 
 ## Install the optional runner
 
-Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. Install the prebuilt [v0.4.0 release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.4.0) without a GitHub login or a source checkout.
+Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. Install the published version to use `fourline` across projects.
 
 **Windows download verification.** Before installing, [check the archive in PowerShell](docs/quickstart.md#verify-the-cli-download-in-powershell) against `SHA256SUMS.txt` from the same release. Stop if the filename is missing or the digest differs.
 
 ```sh
-npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz
+npm install --global --ignore-scripts fourline@0.4.0
 fourline --version
 fourline demo
 fourline board --sample --open
+```
+
+If public npm is unavailable, install the same CLI from the [GitHub release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.4.0). This download needs no GitHub login.
+
+```sh
+npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.4.0/mahmoudali-lab-fourline-0.4.0.tgz
 ```
 
 **GitHub Packages** is an alternative for teams using its npm registry. GitHub requires authentication even for public npm packages. Use a classic personal access token with `read:packages` at the password prompt. Keep tokens out of commands and repository files.
@@ -230,6 +259,8 @@ In guided mode, the host controls permissions and data sharing. Skill instructio
 Checks run project code with your account’s permissions. A Git worktree separates files and branches. It does not sandbox commands or isolate secrets. Use trusted repositories, review every command and diff, and isolate sensitive work in a disposable development environment. The [security guide](SECURITY.md) explains what each provider sees and where data is stored.
 
 ## Origins and contributions
+
+![Fourline logo and robotic assembly line](assets/fourline-banner.webp)
 
 The structure draws on Qudrat Ullah’s [freeCodeCamp article](https://www.freecodecamp.org/news/how-to-build-software-factory-with-claude-code/) and ZazenCodes’ [Build a Better Software Factory with Claude Code](https://www.youtube.com/watch?v=RiaTyJ2POVo). The [ZazenCodes skills collection](https://github.com/zazencodes/skills) informed the [decision records and review handoffs](docs/skills.md). Fourline implements its own runner, provider protocol, prompts and dashboard. See [the design notes](docs/architecture.md#design-sources) for the decisions behind it.
 
