@@ -1,13 +1,14 @@
-# Qualify orders for free standard shipping at exactly 5,000 cents
+# Check an AI agent’s token budget before a request
 
-The product page promises free standard shipping for an order total of 5,000
-cents or more. At checkout, an order worth exactly 5,000 still pays a fee.
-Keep integer cents and the public shippingFee function.
+The sample agent currently allows every request. Update `canRun(requested, remaining)`
+to return true only when the request fits the remaining budget. Both arguments
+are validated nonnegative integer token counts.
 
-- 4,999 cents must cost 450 cents.
-- 5,000 and 5,001 cents must both cost zero.
-- Add a test for the exact threshold.
-- Keep the existing below and above threshold tests intact.
+With 1,000 tokens remaining, the agent should do the following.
 
-Relevant files are shipping.mjs and shipping.test.mjs. Other products and
-shipping options are outside the scope of this change.
+- Allow a request for 999 tokens.
+- Allow a request for exactly 1,000 tokens.
+- Block a request for 1,001 tokens.
+
+Change only `agent.mjs` and `agent.test.mjs`. Run `node --test agent.test.mjs`.
+Keep the function pure. No external API or token accounting service is needed.
