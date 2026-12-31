@@ -1,6 +1,8 @@
 # Fourline
 
-**Approval gates for AI-written code.** Review the story, plan, checks and commit. A repair changes the Git tree, so the new patch needs another decision before its tests run.
+**Fourline is an AI software factory for Claude Code, Codex and ChatGPT.** Plan, build, test, repair and review changes with 12 skills and an optional TypeScript CLI.
+
+Start with a bug report or feature request. You approve the story and plan, review the patch before checks run and decide whether to commit. If a repair changes the patch, you review it again.
 
 ## Try it in a temporary repository
 

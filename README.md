@@ -1,6 +1,8 @@
 # Fourline
 
-**Fourline is an AI software factory.** Turn a bug report or feature request into a tested change with Claude Code, Codex or ChatGPT. Fourline guides your assistant through planning, coding, testing, repair and review. You decide what to build, which checks to run and what to commit.
+**Fourline is an AI software factory for Claude Code, Codex and ChatGPT.** Plan, build, test, repair and review changes with 12 skills and an optional TypeScript CLI.
+
+Start with a bug report or feature request. You approve the story and plan, review the patch before checks run and decide whether to commit. If a repair changes the patch, you review it again.
 
 ![Fourline in 30 seconds. Approve a story and plan, catch a shipping bug, recheck the repair, then inspect the local commit and both attempts on the dashboard.](assets/fourline-demo.gif)
 
