@@ -43,6 +43,36 @@ git -C "/path/to/shop" diff main..fourline/free-shipping
 
 The first command should print nothing. The second shows an inclusive comparison and a new test at exactly 5,000 cents. The main branch still has the old behavior, so you can also try the task with a real model.
 
+### Reopen a demo from a path with spaces
+
+**Create the demo once.** From the Fourline checkout, run this in Bash or PowerShell. Fourline creates `demo shop` next to the checkout. Keep the quotes around the path and choose a location outside any Git repository or symlinked folder.
+
+```sh
+node dist/cli.js demo --dir "../demo shop"
+```
+
+If the folder already exists, leave it intact. If it contains your demo, skip creation and reopen it below. For a fresh run, replace `demo shop` with an unused name such as `demo shop 2` in both steps.
+
+**Reopen it later.** In a new terminal, return to the Fourline checkout. Use `--project` (or `-C`) to select the saved repository. For a previous temporary demo, set `shop` to the path printed after **Demo repo** while that folder still exists.
+
+**Bash**
+
+```bash
+shop="../demo shop"
+node dist/cli.js --project "$shop" board --open
+node dist/cli.js --project "$shop" show free-shipping
+```
+
+**PowerShell**
+
+```powershell
+$shop = Join-Path '..' 'demo shop'
+node dist/cli.js --project "$shop" board --open
+node dist/cli.js --project "$shop" show free-shipping
+```
+
+If the browser stays closed, open the URL printed by `board`. In **Overview → Check history**, attempt 1 failed and attempt 2 passed. The `show` command should report `free-shipping` as `committed` in round 2 with the same commit ID as the original run.
+
 ## 3. Choose how to run Fourline
 
 **Install the command** from your built checkout. This builds a portable npm archive and installs it at your npm global prefix.
