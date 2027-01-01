@@ -25,7 +25,7 @@ CI analysis treats log text as untrusted. It extracts fixed categories, code ide
 
 Usage reports disclose provider activity and may include model names. Protect them like job metadata. Limits are per job and evaluated between calls. Use provider-side controls to manage actual billing.
 
-## Preview features
+## Execution modes, live controls and browser evidence
 
 - [Autonomous mode](docs/autonomy.md) accepts one local grant for an exact job. Anyone who controls local Git metadata or the runner can change that grant or its history. Review the request and all project context. Inspect Git filters and hooks before authorization. They execute on the host even when checks use Docker. Never run this mode on untrusted checkouts or with hooks that can execute proposed code. A push or draft can remain on GitHub if a later verification fails.
 - The [live dashboard](docs/live.md) binds to loopback. Keep the private link and session token out of logs, chat and shared screens. Anyone with local access and the token may act with the runner's authority. Avoid port forwarding. Stop the server after use.

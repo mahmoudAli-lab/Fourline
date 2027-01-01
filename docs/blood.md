@@ -1,11 +1,11 @@
 # Use Fourline with a Blood project
 
-This walkthrough works with **Fourline 0.6.0**. Fourline runs on Node.js and manages the Git worktree. Blood checks and tests the application. You can keep the application entirely in Blood.
+This walkthrough works with **Fourline 0.6.0 or later**. Fourline runs on Node.js and manages the Git worktree. Blood checks and tests the application. You can keep the application entirely in Blood.
 
 Install Node.js 22.14 or newer, Git 2.31 or newer and the [Blood toolchain](https://blood-lang.org/). Make sure the same terminal can find both executables.
 
 ```sh
-npm install --global --ignore-scripts fourline@0.6.0
+npm install --global --ignore-scripts fourline@0.7.0
 fourline --version
 blood --version
 ```

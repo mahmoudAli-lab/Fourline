@@ -1,6 +1,6 @@
 # Let Fourline prepare one draft under a local policy
 
-Use this source preview for a narrow, low-risk task in a trusted checkout. A maintainer first authorizes a specific request, base commit, provider configuration, budget, check environment, files and delivery choice. After that, a single CLI invocation can plan, edit, test, repair, review and open a **draft**. No listener watches labels or runs arbitrary issues. Supervised mode remains the default.
+Use autonomous mode for a narrow, low-risk task in a trusted checkout. A maintainer first authorizes a specific request, base commit, provider configuration, budget, check environment, files and delivery choice. After that, a single CLI invocation can plan, edit, test, repair, review and open a **draft**. No listener watches labels or runs arbitrary issues. Supervised mode remains the default.
 
 Start with [plan-only](planning.md) if the scope is uncertain. Use [supervised mode](operations.md#supervised-factory) when editing sensitive paths, running host commands or deciding each step yourself.
 
