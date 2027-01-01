@@ -122,10 +122,10 @@ Use `fourline show dates` to inspect the job or `fourline factory --resume dates
 
 ### Start from a GitHub issue
 
-With the GitHub CLI signed in and push access to the repository, replace `42` with an open issue number.
+To start the booking change from an issue instead, sign in to the GitHub CLI and confirm you can push to the repository. Replace `42` and the file path with your own. For manual and direct API providers, include all relevant tracked files on the first run. Fourline saves that selection with the job.
 
 ```sh
-fourline factory --issue 42 --auto-pr
+fourline factory --issue 42 --include src/booking.ts --auto-pr
 ```
 
 **With `--auto-pr`, approving the commit pushes the branch and opens a draft PR.** Check the target branch and PR text before approving. Omit the flag for local work. The separate `--auto-merge` option also attempts a squash merge for eligible changes after local and GitHub checks pass. Read the [delivery rules](docs/operations.md#automatic-github-delivery) before enabling it.
