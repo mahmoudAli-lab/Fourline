@@ -104,6 +104,20 @@ fourline run threshold
 
 `fourline use threshold manual` switches **all remaining roles** when the saved policy allows it and clears per-role overrides. It leaves prior outputs and approvals in place. If a pending prompt changes, generate a fresh prompt with `fourline run threshold` before sending a response. An old answer may describe the wrong role.
 
+## Parallel reviewers
+
+After the approved checks pass, the runner always asks `review` to check correctness. Medium and high risk or matches in `securityGlobs` add `security`. Frontend and fullstack jobs, or edits to common UI templates and stylesheets, add all three specialist roles.
+
+| Role | Focus |
+| --- | --- |
+| `ui` | Visual hierarchy, design tokens, responsive layout and component states |
+| `ux` | Task flow, feedback, validation and recovery |
+| `accessibility` | Focus, keyboard operation and accessible names |
+
+Each role gets its own instructions and the same proposed diff and check results. Source reviews cannot establish how a page renders. Include real browser checks in the project when needed. Use `roleProviders.ui` or `roleProviders.ux` for dedicated routes. If omitted, these inherit the accessibility route, then the job default. The `--reviewer` option overrides all five routes.
+
+Up to five automated reviews can run concurrently per job. Account for this when choosing `--jobs` or using a local model. Each role can incur a separate charge. For a token or cost limit, the runner checks the budget before each call and runs them in sequence. Manual roles retain one prompt at a time. One reviewer requesting changes sends all findings to a single repair round. When a provider fails, resume with `fourline run ID` to request only missing verdicts on the current tree and round. A changed patch needs approval, new checks and new reviews.
+
 ## Require an independent reviewer
 
 Fourline v0.5.0 supports `--independent-review` on `new` and `sync`. Set it before starting a job. A reviewer selected with `--reviewer` alone controls routing. Add the flag to enforce separation.
@@ -127,7 +141,7 @@ To make this a project default, merge these fields into the generated configurat
 }
 ```
 
-- Fourline checks all potential code, test and repair writers against every review route, including security and accessibility. Previous writers still count after a provider change.
+- Fourline checks all potential code, test and repair writers against every review route, including security, UI, UX and accessibility. Previous writers still count after a provider change.
 - For CLI routes, Fourline treats Claude Code and Anthropic as one family, and Codex and OpenAI as another. It trusts the configured CLI. Check any custom gateway or model routing yourself.
 - The reviewer receives the request, story, plan, selected sources, staged diff and check results. Fourline omits the writers’ explanations and earlier verdicts from that prompt.
 - If a reviewer fails, fix the provider and run `fourline run dates` again. The CLI will wait for a valid result. No writer fallback or automatic approval is available.
@@ -163,7 +177,7 @@ The `{node}` placeholder uses the same Node executable as Fourline. The [example
 | `intake` | JSON with `decision` (accept, clarify, decline), `area` (backend, frontend, fullstack), `risk` (low, medium, high), and `summary` |
 | `story`, `plan` | Markdown text, up to 16,000 characters |
 | `backend`, `frontend`, `tests`, `repair` | JSON with `summary` and `edits` |
-| `review`, `security`, `accessibility` | JSON with `verdict` (pass or changes) and `summary` |
+| `review`, `security`, `accessibility`, `ui`, `ux` | JSON with `verdict` (pass or changes) and `summary` |
 
 ```json
 {

@@ -81,7 +81,31 @@ fourline board --open
 
 Each gets a separate worktree. Approve each job individually. `fourline run --all --jobs 2` resumes all runnable jobs, including those unrelated to the most recent import. It can incur several simultaneous model calls. The concurrency limit is eight. Use unique ports, databases and output paths for jobs whose checks share external resources.
 
-After reviewing an approved local commit and its PR text, `fourline pr gh-42` pushes that specific commit without force and asks GitHub to create a draft targeting the base branch captured at creation. The PR body links the issue. GitHub may close it when the PR merges. The runner does not merge, close issues directly or deploy.
+After reviewing an approved local commit and its PR text, `fourline pr gh-42` pushes that specific commit without force and asks GitHub to create a draft targeting the base branch captured at creation. The PR body links the issue. GitHub may close it when the PR merges. That explicit command only opens a draft. The runner never deploys or closes issues directly.
+
+### Automatic GitHub delivery
+
+These options require a build from this branch. Start from an up-to-date named branch with a GitHub origin, Git push access and a current authenticated GitHub CLI. Check `gh auth status`, `git remote -v`, the target branch, project checks and the provider first. Keep GitHub rules and required checks enabled.
+
+| Option on `new` or `sync` | What happens when you approve the commit |
+| --- | --- |
+| Neither | Commit locally. Run `fourline pr ID` separately to open a draft. |
+| `--auto-pr` | Push the approved commit and open one draft PR. |
+| `--auto-merge` | Open the draft, mark eligible work ready, wait for CI and attempt a squash merge. |
+
+Use exactly one option per job. Project files, issue text and a later sync cannot enable or upgrade delivery. Refreshing an issue creates a local-only revision. For example, in a repository already configured for a provider, import one issue and inspect the job.
+
+```sh
+fourline sync --issue 42 --auto-pr
+fourline run gh-42
+fourline show gh-42
+```
+
+Approve each checkpoint separately when satisfied. Before commit approval, inspect `pull-request.md` for confidential details, unintended mentions and issue links. Check the printed GitHub target. A failed push or PR creation can leave a local commit or remote branch. Inspect both, then resume with `fourline run gh-42`. The runner looks for an existing PR with the same base, branch and commit.
+
+**Merge policy.** High-risk work and sensitive paths, including project security patterns and common authentication, deployment, migration and dependency files, stay in draft. For eligible work, Fourline requires the same repository, branch names, head commit, unchanged base and current issue requirements. It requires a clean GitHub merge state, no outstanding review requirement and a nonempty set of successful check runs or commit statuses. Skipped, failed, unrecognized or potentially truncated results do not authorize a merge. The runner repeats the approved local commands on the committed tree, checks GitHub again and requests squash merge with the expected head SHA. GitHub enforces branch rules. No force push, administrative override or deployment is requested.
+
+**Wait and recover.** The CLI polls pending checks every five seconds for up to the smaller of `timeoutSeconds` and ten minutes. It has no background service. If time runs out, inspect `fourline show ID` and use `fourline run ID` to resume. A job marked `needs-human` requires inspection on GitHub. Never assume a queued or unconfirmed merge succeeded. If the base changed, reconcile and review a new job on the current base. A terminal merge is reported only after GitHub confirms it. Use `fourline status --json` for the separate `delivery.status` and PR URL. The workflow stage remains `published` once the PR exists.
 
 The adapter supports a single matching fetch and push URL on `github.com` using standard HTTPS or SSH syntax. Fork workflows, enterprise hostnames and detached base branches need your usual manual Git process. A failed PR creation can leave a pushed branch. Re-running the command checks for a matching open PR before trying to create another.
 

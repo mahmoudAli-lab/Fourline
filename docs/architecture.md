@@ -30,16 +30,19 @@ flowchart TD
     N -->|Passed| R{Approve local commit}
     R --> S[Reviewed branch]
     S --> T[Optional GitHub draft PR]
+    T -->|Automatic merge selected| U{Eligible and checks passed}
+    U -->|Yes| V[Squash merge]
+    U -->|No| W[Wait or escalate]
 ```
 
-The **four** operator decisions are story, plan, checks and commit. Issue import, network publication and merging are separate actions. Exiting between steps is supported. Provider calls can repeat if interrupted before a checkpoint.
+The **four** operator decisions are story, plan, checks and commit. Publishing is a separate action by default. Per-job flags can attach draft publication or guarded merging to the commit decision. Exiting between steps is supported. Provider calls can repeat if interrupted before a checkpoint.
 
 ### Decision rules
 
 - An intake response identifies a likely scope, risk and whether a clarification is necessary. A detail that changes acceptance criteria goes back to the operator.
 - Backend includes libraries and generic code. Frontend targets client code. Fullstack runs backend, then frontend on the staged changes. The test role sees the up-to-date diff.
-- All successful check runs require a code review. Medium or high risk, or a match in `securityGlobs`, also triggers security review. UI scope or a change to common UI file extensions adds accessibility review. This is a source review. It does not perform browser or assistive technology testing.
-- Independent jobs can run concurrently in different worktrees. Within one job roles run in sequence. Independent reviews receive the same diff. Earlier reviewers’ findings are withheld until repair.
+- All successful check runs require a code review. Medium or high risk, or a match in `securityGlobs`, also triggers security review. UI scope or a change to common UI or stylesheet extensions adds distinct UI, UX and accessibility reviews. These inspect source. Run browser and assistive technology checks separately.
+- Independent jobs can run concurrently in different worktrees. Writers work in sequence. Automated reviewers receive the same candidate concurrently, without peer verdicts. The runner waits for every response, records outcomes in routing order and retries missing verdicts on the same tree and round. Manual replies and calls under token or dollar limits are serialized.
 - A failed check or blocking finding can request one repair by default. After a repair, a person reapproves the new diff and the runner reruns checks. Exhaustion, no useful change or a failed review beyond the limit stops the job. A person can request another attempt.
 
 ### State and data
@@ -61,6 +64,6 @@ The runner writes state through temporary files and atomic replacement. An exclu
 
 - [How to Build a Software Factory with Claude Code, Qudrat Ullah, freeCodeCamp](https://www.freecodecamp.org/news/how-to-build-software-factory-with-claude-code/) informed the project context, focused roles, story and technical plan, and human decisions. Fourline combines discovery and triage in intake and adds a pre-execution decision.
 - [Build a Better Software Factory with Claude Code, ZazenCodes](https://www.youtube.com/watch?v=RiaTyJ2POVo) informed issue intake, routing, retries, job isolation, persisted state and a dashboard. The video covers installation around 4:57, the first job around 7:26, parallel work around 14:30 and operating trade-offs around 27:54.
-- Fourline uses a TypeScript CLI. It can start without GitHub, accept a manual response from any assistant and route roles between providers. It requires a final human decision, creates only draft PRs on request, and has no automatic merge or production deployment step.
+- Fourline uses a TypeScript CLI. It can start without GitHub, accept a manual response from any assistant and route roles between providers. The final human decision authorizes a local commit and any delivery selected for this job. [Automatic delivery](operations.md#automatic-github-delivery) is opt-in. The runner never deploys.
 
 Further reading includes [Git worktrees](https://git-scm.com/docs/git-worktree), [Claude Code skills](https://code.claude.com/docs/en/skills) and [Codex skills](https://developers.openai.com/codex/skills/).
