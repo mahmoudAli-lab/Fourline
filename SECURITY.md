@@ -25,6 +25,13 @@ CI analysis treats log text as untrusted. It extracts fixed categories, code ide
 
 Usage reports disclose provider activity and may include model names. Protect them like job metadata. Limits are per job and evaluated between calls. Use provider-side controls to manage actual billing.
 
+## Preview features
+
+- [Autonomous mode](docs/autonomy.md) accepts one local grant for an exact job. Anyone who controls local Git metadata or the runner can change that grant or its history. Review the request and all project context. Inspect Git filters and hooks before authorization. They execute on the host even when checks use Docker. Never run this mode on untrusted checkouts or with hooks that can execute proposed code. A push or draft can remain on GitHub if a later verification fails.
+- The [live dashboard](docs/live.md) binds to loopback. Keep the private link and session token out of logs, chat and shared screens. Anyone with local access and the token may act with the runner's authority. Avoid port forwarding. Stop the server after use.
+- [Browser reviews](docs/visual.md) execute trusted host code. Use synthetic data, isolate the browser and inspect the capture script. Sharing screenshots with direct APIs requires explicit operator consent. Manual attachments are your responsibility.
+- [Plan-only mode](docs/planning.md) defaults to a local outline. Explicit API previews send the request and selected source to the configured endpoint and may incur costs.
+
 ## Data flow
 
 Manual mode writes a local prompt. Direct API modes send the prompt, which may contain the task, selected source code, project context, file names, test command arguments, prior decisions and a diff. The default omits raw failed check output from the repair prompt. CLI providers can gather additional context. Review any uploaded files and restrict access to job directories. Keep secrets out of all prompts, configs and logs. Apply your organization’s data residency, model approval and retention rules.

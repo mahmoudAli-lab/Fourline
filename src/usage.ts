@@ -180,6 +180,10 @@ export function raiseBudget(project: Project, id: string, tokens?: number, dolla
   return locked(project.lock(id), () => {
     const job = project.read(id),
       m = (job.config.usage ??= {});
+    requireThat(
+      job.mode === "supervised",
+      "Autonomous job budgets are fixed by the approved policy.",
+    );
     requireThat(tokens !== undefined || dollars !== undefined, "Provide --tokens or --usd.");
     if (tokens !== undefined) {
       requireThat(tokens > (m.maxTokens ?? 0), "Set a higher token limit.");

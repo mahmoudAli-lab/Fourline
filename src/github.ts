@@ -1,8 +1,10 @@
+import { draftBody, requirePublicationGrant } from "./autonomy.js";
+import { assertVisual } from "./visual.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { git, locked } from "./core.js";
 import { create, event } from "./engine.js";
-import { requireThat, reviewers, type Job, type Options } from "./model.js";
+import { isObject, requireThat, reviewers, type Job, type Options } from "./model.js";
 import type { Project } from "./project.js";
 import {
   assertCurrent,
@@ -105,15 +107,25 @@ export async function sync(project: Project, opts: Options & { label?: string; l
 }
 
 // A fresh checkout avoids discarding staged edits or reusing an approved commit.
-export function refresh(project: Project, id: string) {
+export function refresh(project: Project, id: string, supervised = false) {
   return locked(project.lock(id), async () => {
     const job = project.read(id);
     requireThat(
       job.stage !== "published" && job.stage !== "superseded",
       "Refresh only the active, unpublished job.",
     );
+    if (supervised)
+      requireThat(
+        job.mode === "autonomous" && job.issue && !job.commit && !job.pr,
+        "--supervised requires an uncommitted autonomous GitHub issue job.",
+      );
     const item = inspectIssue(project, job);
-    requireThat(job.issueState === "changed", issueWarning(project, job) || "Issue is unchanged.");
+    if (supervised) requireThat(!job.issueState, issueWarning(project, job));
+    else
+      requireThat(
+        job.issueState === "changed",
+        issueWarning(project, job) || "Issue is unchanged.",
+      );
     const revision = Number(/-r(\d+)$/.exec(id)?.[1] ?? 1) + 1;
     const next = "gh-" + job.issue + "-r" + revision;
     const replacement = await create(
@@ -149,17 +161,42 @@ interface Pull {
   isDraft: boolean;
 }
 export function publish(project: Project, id: string) {
-  return locked(project.lock(id), () => openDraft(project, project.read(id)));
+  return locked(project.lock(id), () => {
+    const job = project.read(id);
+    requireThat(
+      job.mode === "supervised",
+      "Autonomous publication requires an approved draft job and factory --resume.",
+    );
+    return openDraft(project, job);
+  });
+}
+
+// Read remote refs around each unattended write. GitHub does not offer a
+// compare-and-create operation for drafts, so also confirm the resulting PR.
+function confirmRefs(job: Job, pushed: boolean) {
+  if (job.mode !== "autonomous") return;
+  for (const [name, sha] of [
+    [job.baseBranch, job.base],
+    ...(pushed ? [[job.branch, job.commit]] : []),
+  ]) {
+    const ref = "refs/heads/" + name;
+    requireThat(
+      git(job.worktree, "ls-remote", "--refs", "origin", ref) === sha + "\t" + ref,
+      "Remote branch " + name + " moved. Inspect GitHub before retrying.",
+    );
+  }
 }
 
 // Caller holds the job lock across the push, PR lookup and state change.
 export function openDraft(project: Project, job: Job) {
   const id = job.id;
+  requirePublicationGrant(project, job);
   if (job.stage === "published") return job.pr!;
   requireThat(
     job.stage === "committed" && job.commit && job.baseBranch,
     "A reviewed local commit and a named base branch are required.",
   );
+  assertVisual(job);
   checkReviewEvidence(job);
   const root = verify(job),
     repo = origin(root);
@@ -210,8 +247,12 @@ export function openDraft(project: Project, job: Job) {
       "The remote job branch points to a different commit. Inspect it on GitHub.",
     );
     assertCurrent(project, job);
+    requirePublicationGrant(project, job);
+    confirmRefs(job, false);
     if (!remote) git(root, "push", "origin", job.commit + ":" + ref);
     assertCurrent(project, job);
+    requirePublicationGrant(project, job);
+    confirmRefs(job, true);
     url = gh(
       root,
       repo,
@@ -224,12 +265,36 @@ export function openDraft(project: Project, job: Job) {
       job.branch,
       "--title",
       "Implement reviewed task " + id,
-      "--body-file",
-      body,
+      ...(job.mode === "autonomous" ? ["--body", draftBody(job)] : ["--body-file", body]),
     );
   }
   const target = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/[1-9]\d*$/.exec(url);
   requireThat(target?.[1].toLowerCase() === repo.toLowerCase(), "Cannot verify the draft PR URL.");
+  if (job.mode === "autonomous") {
+    const saved: unknown = JSON.parse(
+      gh(
+        root,
+        repo,
+        "pr",
+        "view",
+        url,
+        "--json",
+        "url,state,isDraft,isCrossRepository,baseRefName,baseRefOid,headRefName,headRefOid",
+      ),
+    );
+    requireThat(
+      isObject(saved) &&
+        saved.url === url &&
+        saved.state === "OPEN" &&
+        saved.isDraft === true &&
+        saved.isCrossRepository === false &&
+        saved.baseRefName === job.baseBranch &&
+        saved.baseRefOid === job.base &&
+        saved.headRefName === job.branch &&
+        saved.headRefOid === job.commit,
+      "Unable to confirm the draft and reviewed commits. Inspect GitHub before retrying.",
+    );
+  }
   job.pr = url;
   job.stage = "published";
   if (job.delivery) job.delivery.status = "draft";

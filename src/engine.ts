@@ -1,3 +1,5 @@
+import { attachGrant, checkGrant, draftBody } from "./autonomy.js";
+import { assertVisual } from "./visual.js";
 import { checkBudget } from "./usage.js";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -60,7 +62,7 @@ export async function create(
     }
     const job: Job = {
       version: opts.ci ? 2 : config.version,
-      mode: "supervised",
+      mode: opts.autonomous ? "autonomous" : "supervised",
       id,
       request: opts.issue ? task : task.trim(),
       include,
@@ -87,11 +89,12 @@ export async function create(
       checkSummary: [],
       reviewers: [],
     };
+    if (opts.autonomous) attachGrant(project, job);
     if (job.delivery) requireThat(job.baseBranch, "Automatic delivery needs a named base branch.");
     const root = addTree(project, job);
     try {
       let size = 0;
-      for (const file of include) {
+      for (const file of job.include) {
         size += source(root, file).length;
         requireThat(size <= 120000, "Selected source exceeds 120,000 characters.");
       }
@@ -100,7 +103,12 @@ export async function create(
       git(project.root, "branch", "-D", job.branch);
       throw e;
     }
-    event(job, "created", { revision: base, issueDigest: job.issueDigest, target: job.revises });
+    event(job, "created", {
+      policyId: job.policy?.fingerprint,
+      revision: base,
+      issueDigest: job.issueDigest,
+      target: job.revises,
+    });
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     atomic(join(folder, "request.md"), job.request + "\n");
     project.save(job);
@@ -260,6 +268,7 @@ async function runRoles(
       continue;
     }
     const { edits, ...doc } = reply;
+    checkGrant(project, job, edits);
     if (!reviewing) advance(project, job, role, doc, edits);
     // A storage error must stop the job before the commit gate can be saved.
     atomic(
@@ -275,7 +284,11 @@ async function runRoles(
     if (doc.verdict !== undefined) attempt.passed = doc.verdict === "pass";
   }
   if (reviewing) finishPanel(job);
-  if (job.stage === "approve-commit") atomic(join(folder, "pull-request.md"), report(job));
+  if (job.stage === "approve-commit")
+    atomic(
+      join(folder, "pull-request.md"),
+      job.mode === "autonomous" ? draftBody(job) : report(job),
+    );
   project.save(job);
   if (errors.length) throw new Error(errors.join("\n"));
   return true;
@@ -285,16 +298,20 @@ function gate(project: Project, job: Job) {
     job.findings = runChecks(project, job);
   } catch (error) {
     if (!job.config.execution) throw error;
-    job.stage = "blocked";
+    // A daemon failure is not a failing test. An explicit resume can retry
+    // this approved tree after revalidating the grant and Docker image.
+    job.stage = job.mode === "autonomous" ? "checks" : "blocked";
     job.lastLog = join(project.files(job.id), "checks-" + job.round + ".log");
     atomic(job.lastLog, message(error) + "\n");
     job.findings = [
-      "Docker verification stopped. Inspect the check log, fix the environment and use fourline recheck " +
+      "Docker verification stopped. Inspect the check log, fix the environment and use fourline " +
+        (job.mode === "autonomous" ? "factory --resume " : "recheck ") +
         job.id +
         ".",
     ];
     event(job, "checks", { passed: false, tree: job.tree, commands: job.checkSummary });
     project.save(job);
+    if (job.mode === "autonomous") throw new Error(job.findings[0]);
     return;
   }
   event(job, "checks", {
@@ -311,6 +328,7 @@ function gate(project: Project, job: Job) {
     if (intake.risk !== "low" || touched.some((n) => matches(n, job.config.securityGlobs)))
       job.reviewers.push("security");
     if (
+      job.config.visual ||
       intake.area !== "backend" ||
       touched.some((n) =>
         /\.(tsx|jsx|vue|html?|svelte|razor|cshtml|css|scss|less|astro|xaml)$/i.test(n),
@@ -322,7 +340,12 @@ function gate(project: Project, job: Job) {
   }
   project.save(job);
 }
-function approve(project: Project, job: Job, step: string, approvalSource: "cli" | "demo") {
+function approve(
+  project: Project,
+  job: Job,
+  step: string,
+  approvalSource: NonNullable<LogEvent["approvalSource"]>,
+) {
   requireThat(pendingApproval(job) === step, "Cannot approve " + step + " from " + job.stage + ".");
   const root = verify(job);
   if (step === "story") job.stage = "plan";
@@ -345,6 +368,7 @@ function approve(project: Project, job: Job, step: string, approvalSource: "cli"
         job.reviewers.every((r) => job.outputs[r]?.verdict === "pass"),
       "Current changes require checks and passing reviews.",
     );
+    assertVisual(job);
     checkReviewEvidence(job);
     if (job.delivery)
       requireThat(origin(root) === job.origin, "The origin changed since delivery was requested.");
@@ -356,7 +380,13 @@ function approve(project: Project, job: Job, step: string, approvalSource: "cli"
       job.findings = ["A commit hook changed the approved tree. Inspect the local commit."];
     }
   }
-  event(job, "approved-" + step, { approvalSource, tree: job.tree, issueDigest: job.issueDigest });
+  event(job, "approved-" + step, {
+    approvalSource,
+    policyId: job.policy?.fingerprint,
+    round: job.round,
+    tree: job.tree,
+    issueDigest: job.issueDigest,
+  });
   project.save(job);
 }
 function feedback(project: Project, job: Job, note: string) {
@@ -379,6 +409,9 @@ export function operate(
   id: string,
   opts: {
     expectedUpdate?: string;
+    approvalSource?: "cli" | "dashboard";
+    guard?: (current: Job) => void;
+    autonomous?: boolean;
     step?: string;
     note?: string;
     recheck?: boolean;
@@ -392,9 +425,25 @@ export function operate(
       opts.expectedUpdate === undefined || job.updated === opts.expectedUpdate,
       "The job changed before it could start. Inspect fourline show " + id + " and retry.",
     );
+    requireThat(
+      job.mode !== "autonomous" ||
+        (opts.autonomous &&
+          opts.step === undefined &&
+          opts.note === undefined &&
+          !opts.response &&
+          !opts.fixture &&
+          !opts.recheck),
+      "Use fourline factory --resume " + id + " to continue an authorized job.",
+    );
+    opts.guard?.(job);
+    // Stopped autonomous jobs don't enter the role loop. Check the grant
+    // on resume as well, so revocations and stale policies are visible.
+    if (job.mode === "autonomous" && ["needs-info", "blocked", "declined"].includes(job.stage))
+      checkGrant(project, job);
     assertCurrent(project, job);
     checkRequestedModels(job.config);
-    if (opts.step !== undefined) approve(project, job, opts.step, opts.fixture ? "demo" : "cli");
+    if (opts.step !== undefined)
+      approve(project, job, opts.step, opts.fixture ? "demo" : (opts.approvalSource ?? "cli"));
     else if (opts.note !== undefined) feedback(project, job, opts.note);
     else if (opts.recheck) {
       requireThat(
@@ -412,10 +461,24 @@ export function operate(
       response === undefined || job.waiting,
       "No pending manual prompt. Run the job first.",
     );
-    while (job.stage === "checks" || member(roles, job.stage)) {
+    while (
+      job.stage === "checks" ||
+      member(roles, job.stage) ||
+      (job.mode === "autonomous" && pendingApproval(job))
+    ) {
+      checkGrant(project, job);
+      const step = pendingApproval(job);
+      if (step && job.mode === "autonomous") {
+        approve(project, job, step, "policy");
+        continue;
+      }
       verify(job);
       if (job.stage === "checks") gate(project, job);
-      else if (!(await runRoles(project, job, job.stage, response, opts.fixture))) break;
+      else if (
+        !member(roles, job.stage) ||
+        !(await runRoles(project, job, job.stage, response, opts.fixture))
+      )
+        break;
       response = undefined;
     }
     return job;
@@ -424,6 +487,7 @@ export function operate(
 export function switchProvider(project: Project, id: string, provider: Provider, role?: Role) {
   return locked(project.lock(id), () => {
     const job = project.read(id);
+    requireThat(job.mode === "supervised", "Autonomous jobs cannot switch providers.");
     requireThat(job.stage !== "superseded", "This job was replaced by " + job.replacedBy + ".");
     requireThat(!job.commit, "This job is already committed.");
     if (role) job.config.roleProviders[role] = provider;

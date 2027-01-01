@@ -37,6 +37,8 @@ childProcess.spawnSync = (file, args, options) => {
     }
     if (!args.includes("push")) return spawnSync(file, args, options);
     trace({ cmd: "push", args });
+    data.remoteHead = data.afterPushHead ?? args.at(-1).split(":")[0];
+    if (data.afterPushBase) data.remoteBase = data.afterPushBase;
     return result("");
   }
   if (cmd === "node") return spawnSync(file, args, options);
@@ -149,9 +151,10 @@ globalThis.fetch = async (url, options) => {
         ? {
             model,
             status: "completed",
+            usage: data.usage,
             output: [{ type: "message", content: [{ type: "output_text", text }] }],
           }
-        : { model, stop_reason: "end_turn", content: [{ type: "text", text }] },
+        : { model, usage: data.usage, stop_reason: "end_turn", content: [{ type: "text", text }] },
     );
   }
   return Response.json(data.response, { status: data.httpStatus ?? 200 });

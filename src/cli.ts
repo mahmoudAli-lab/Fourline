@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+import { authorize } from "./autonomy.js";
+import { plan } from "./planning.js";
+import { live } from "./live.js";
+import { visualNotice } from "./visual.js";
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,9 +30,20 @@ const commands: Record<string, [string, number, number, string]> = {
     "profile provider skills",
   ],
   doctor: ["  Check configuration and executables", 0, 0, ""],
-  refresh: ["ID  Start a fresh revision of a changed GitHub issue", 1, 1, ""],
+  refresh: [
+    "ID [--supervised]  Restart a changed issue or take over a paused autonomous issue",
+    1,
+    1,
+    "supervised",
+  ],
+  authorize: [
+    '(--issue N | "task" --id ID) --allow FILE ... [--auto-pr] [--confirm FINGERPRINT] | --revoke ID',
+    0,
+    1,
+    "issue id allow auto-pr confirm revoke",
+  ],
   factory: [
-    "(TASK | --file PATH | --issue NUMBER | --resume ID) [--id ID] [--mode supervised] [--json] [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID] [--auto-pr | --auto-merge]",
+    "(TASK | --file PATH | --issue NUMBER | --resume ID) [--id ID] [--mode supervised|plan-only|autonomous] [--json] [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID] [--auto-pr | --auto-merge]",
     0,
     1,
     "file issue resume id mode json include provider reviewer independent-review review-model auto-pr auto-merge",
@@ -62,10 +77,10 @@ const commands: Record<string, [string, number, number, string]> = {
   budget: ["ID [--tokens N] [--usd N]  Set or raise limits without resuming", 1, 1, "tokens usd"],
   status: ["[--json]  List local jobs", 0, 0, "json"],
   board: [
-    "[--output FILE.html] [--open] [--sample | --details]  Create an offline dashboard",
+    "[--live | --output FILE.html] [--open] [--sample | --details]  View jobs offline or start local controls",
     0,
     0,
-    "output open sample details",
+    "output open sample details live",
   ],
   pr: ["ID  Push a reviewed commit and open a GitHub draft PR", 1, 1, ""],
 };
@@ -73,9 +88,28 @@ function help(name?: string) {
   console.log("Fourline • from a task to a tested Git branch\nUsage: fourline [-C PATH] COMMAND\n");
   for (const [cmd, [usage]] of Object.entries(commands))
     if (!name || name === cmd) console.log("  " + cmd.padEnd(10) + usage);
+  if (name === "authorize")
+    console.log(
+      "\nPreview a low-risk request and its exact file list. Review the printed settings before" +
+        "\nrepeating the command with --confirm and the displayed fingerprint." +
+        "\nUse direct API providers with a spending limit and isolated Docker checks." +
+        "\nAuthorization does not start the job. Omit --auto-pr to stay local." +
+        "\n\n  fourline authorize --issue 42 --allow src/counter.js --auto-pr" +
+        "\n  fourline factory --issue 42 --mode autonomous --auto-pr" +
+        "\n  fourline authorize --revoke gh-42",
+    );
+  if (name === "refresh")
+    console.log(
+      "\nUse --supervised for an unchanged, open autonomous issue before commit." +
+        "\nA new worktree starts at HEAD with fresh approvals and no automatic delivery." +
+        "\nPrevious work is preserved. Review the new job before resuming it." +
+        "\n\n  fourline refresh gh-12 --supervised",
+    );
   if (name === "factory")
     console.log(
       "\nStart or resume one job. Supervised mode stops for story, plan, checks and commit approval." +
+        "\n--mode plan-only previews a change offline or via an explicitly selected direct API." +
+        "\n--mode autonomous requires a matching fourline authorize grant. Local or draft only." +
         "\nUse --id to name a local task or file. Otherwise the task text determines its ID." +
         "\nChoose delivery at creation. Commit approval stays local by default." +
         "\n--auto-pr publishes a draft. --auto-merge also attempts a guarded squash merge." +
@@ -140,6 +174,8 @@ function describe(project: Project, j: Job, result?: ReturnType<typeof factorySt
     out("Next       " + hint(j));
     return;
   }
+  if (j.mode === "autonomous" && j.issue && !j.commit)
+    out("Restart with human approvals    fourline refresh " + j.id + " --supervised");
   if (j.waiting)
     out(
       "Send " +
@@ -155,6 +191,7 @@ function describe(project: Project, j: Job, result?: ReturnType<typeof factorySt
       out((j.stage === "approve-story" ? j.outputs.story : j.outputs.plan)!.summary);
   }
   if (j.stage === "approve-checks") {
+    if (j.config.visual) out(visualNotice(j));
     out("Inspect " + join(folder, "changes.patch") + " before running these commands:");
     for (const args of j.config.checks) out("  " + JSON.stringify(args));
     out(
@@ -183,6 +220,7 @@ function describe(project: Project, j: Job, result?: ReturnType<typeof factorySt
   out("Next       " + (result?.next ?? hint(j)));
 }
 const failed = (job: Job) =>
+  (job.mode === "autonomous" && job.stage === "needs-info") ||
   !!job.issueState ||
   !!paused(job) ||
   job.delivery?.status === "needs-human" ||
@@ -195,7 +233,7 @@ async function runMany(project: Project, names: string[], all: boolean, jobs: nu
   const queue = all
     ? project
         .list()
-        .filter((j) => member(roles, j.stage) || j.stage === "checks")
+        .filter((j) => j.mode === "supervised" && (member(roles, j.stage) || j.stage === "checks"))
         .map((j) => j.id)
     : [...new Set(names.map(jobId))];
   if (!queue.length) console.log("No runnable jobs. See fourline status.");
@@ -257,6 +295,11 @@ async function main() {
       issue: str,
       id: str,
       mode: str,
+      supervised: flag,
+      live: flag,
+      confirm: str,
+      revoke: str,
+      allow: { ...str, multiple: true },
       resume: str,
       label: str,
       run: str,
@@ -298,10 +341,10 @@ async function main() {
   requireThat(v.reviewer === undefined || member(providers, v.reviewer), "Invalid reviewer.");
   requireThat(v.role === undefined || member(roles, v.role), "Invalid role.");
   requireThat(!v["auto-pr"] || !v["auto-merge"], "Choose --auto-pr or --auto-merge.");
-  if (cmd === "factory") {
+  if (cmd === "factory" || cmd === "authorize" || cmd === "board" || cmd === "refresh") {
     const seen = new Set<string>();
     for (const token of tokens) {
-      if (token.kind !== "option" || token.name === "include") continue;
+      if (token.kind !== "option" || token.name === "include" || token.name === "allow") continue;
       requireThat(!seen.has(token.name), "Specify --" + token.name + " only once.");
       seen.add(token.name);
     }
@@ -313,6 +356,14 @@ async function main() {
     return 0;
   }
   if (cmd === "board") {
+    if (v.live) {
+      requireThat(
+        !v.sample && !v.details && v.output === undefined,
+        "--live only supports --open and --project.",
+      );
+      await live(new Project(v.project ?? process.cwd()), !!v.open);
+      return 0;
+    }
     requireThat(!v.sample || !v.details, "Choose either --sample or --details.");
     console.log(
       board(
@@ -342,7 +393,40 @@ async function main() {
     case "doctor":
       p.doctor();
       return 0;
+    case "authorize":
+      await authorize(p, {
+        task: args[0],
+        issue: v.issue,
+        id: v.id,
+        allow: v.allow,
+        draft: v["auto-pr"],
+        confirm: v.confirm,
+        revoke: v.revoke,
+      });
+      return 0;
     case "factory": {
+      if (v.mode === "plan-only") {
+        requireThat(
+          v.resume === undefined &&
+            !options.delivery &&
+            v.reviewer === undefined &&
+            v["review-model"] === undefined &&
+            !v["independent-review"],
+          "Plan-only mode does not support resume, reviewer or delivery flags.",
+        );
+        return plan(
+          p,
+          {
+            task: args[0],
+            file: v.file,
+            issue: v.issue,
+            id: v.id,
+            include: v.include,
+            provider: v.provider,
+          },
+          !!v.json,
+        );
+      }
       const { job, error } = await factory(p, {
         task: args[0],
         file: v.file,
@@ -366,7 +450,7 @@ async function main() {
       describe(p, await create(p, id, v.file === undefined ? value : read(v.file), options));
       return 0;
     case "refresh":
-      describe(p, await refresh(p, id));
+      describe(p, await refresh(p, id, v.supervised));
       return 0;
     case "sync": {
       requireThat(!v.issue || !v.label, "Choose either --issue or --label.");

@@ -11,6 +11,22 @@ import type { Project } from "./project.js";
 export function hint(job: Job) {
   const { stage, id } = job;
   if (job.replacedBy) return "fourline show " + job.replacedBy;
+  if (
+    job.mode === "autonomous" &&
+    !job.issueState &&
+    job.stage !== "published" &&
+    !(job.commit && !job.delivery)
+  ) {
+    if (
+      paused(job) ||
+      ["blocked", "declined", "needs-info"].includes(stage) ||
+      (job.outputs.intake && job.outputs.intake.risk !== "low")
+    )
+      return job.issue && !job.commit
+        ? "fourline refresh " + id + " --supervised"
+        : "fourline show " + id;
+    return "fourline factory --resume " + id;
+  }
   if (job.delivery?.status === "needs-human") return job.pr ?? "fourline show " + id;
   if (job.issueState === "changed") return "fourline refresh " + id;
   if (job.issueState) return "fourline sync --issue " + job.issue;

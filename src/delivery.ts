@@ -1,3 +1,5 @@
+import { requirePublicationGrant } from "./autonomy.js";
+import { assertVisual } from "./visual.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { runChecks } from "./checks.js";
 import { git, locked, message } from "./core.js";
@@ -97,6 +99,7 @@ export function ciReady(pr: Record<string, unknown>) {
 }
 
 function evidence(project: Project, job: Job) {
+  requirePublicationGrant(project, job);
   const root = verify(job);
   requireThat(job.origin && origin(root) === job.origin, "Repository changed during delivery.");
   requireThat(
@@ -111,7 +114,11 @@ function evidence(project: Project, job: Job) {
         (e) =>
           e.action === "approved-commit" &&
           e.tree === job.tree &&
-          (e.approvalSource === undefined || e.approvalSource === "cli"),
+          (job.mode === "autonomous"
+            ? e.approvalSource === "policy" && e.policyId === job.policy?.fingerprint
+            : e.approvalSource === undefined ||
+              e.approvalSource === "cli" ||
+              e.approvalSource === "dashboard"),
       ) &&
       job.checkSummary.length === job.config.checks.length &&
       job.checkSummary.every((c) => c.exit === 0) &&
@@ -128,6 +135,7 @@ function evidence(project: Project, job: Job) {
       }),
     "Missing current approval, checks or review evidence.",
   );
+  assertVisual(job);
   checkReviewEvidence(job);
   assertCurrent(project, job, true);
 }

@@ -144,7 +144,8 @@ test("ambiguous requests, bulk flags and unsupported modes stop before any work"
     ["a", "--auto-pr", "--auto-merge"],
     ["--all"],
     ["a", "--mode", "autonomous"],
-    ["a", "--mode", "plan-only"],
+    ["a", "--mode", "unsupported"],
+    ["a", "--mode", "plan-only", "--auto-pr"],
     ["a", "--mode", "autonomous", "--mode", "supervised"],
   ])
     p.fail("factory", ...args);

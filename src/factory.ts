@@ -12,7 +12,13 @@ import { paused } from "./usage.js";
 
 type Settings = Pick<
   Options,
-  "include" | "provider" | "reviewer" | "independentReview" | "reviewModel" | "delivery"
+  | "include"
+  | "provider"
+  | "reviewer"
+  | "independentReview"
+  | "reviewModel"
+  | "delivery"
+  | "autonomous"
 >;
 interface Input {
   task?: string;
@@ -32,7 +38,8 @@ function checkSettings(job: Job, opts: Settings) {
   const cfg = job.config;
   const include = opts.include && [...new Set(opts.include)];
   requireThat(
-    job.delivery?.mode === opts.delivery &&
+    (job.mode === "autonomous") === !!opts.autonomous &&
+      job.delivery?.mode === opts.delivery &&
       (!opts.provider || opts.provider === cfg.provider) &&
       (!opts.reviewer || reviewers.every((r) => providerFor(job, r) === opts.reviewer)) &&
       (!opts.independentReview || cfg.independentReview) &&
@@ -52,8 +59,8 @@ function checkSettings(job: Job, opts: Settings) {
 async function select(project: Project, input: Input) {
   const { task, file, issue, resume, settings } = input;
   requireThat(
-    input.mode === undefined || input.mode === "supervised",
-    "Only --mode supervised is supported. Story, plan, checks and commit require approval.",
+    input.mode === undefined || input.mode === "supervised" || input.mode === "autonomous",
+    "Choose --mode supervised, plan-only or autonomous.",
   );
   requireThat(
     [task, file, issue, resume].filter((s) => s !== undefined).length === 1,
@@ -66,9 +73,23 @@ async function select(project: Project, input: Input) {
   if (resume !== undefined) {
     requireThat(
       Object.values(settings).every((v) => v === undefined),
-      "--resume uses saved settings. Only --mode supervised and --json may accompany it.",
+      "--resume uses saved settings. Only the matching mode and --json may accompany it.",
     );
-    return project.read(jobId(resume));
+    const saved = project.read(jobId(resume));
+    requireThat(
+      !input.mode || input.mode === saved.mode,
+      "Cannot change the saved execution mode.",
+    );
+    return saved;
+  }
+  if (input.mode === "autonomous") {
+    requireThat(
+      (issue !== undefined || (input.id && task !== undefined)) &&
+        (!settings.delivery || (issue !== undefined && settings.delivery === "draft")) &&
+        Object.entries(settings).every(([k, v]) => k === "delivery" || v === undefined),
+      "Autonomous mode requires an authorized issue or named local task. No overrides or auto-merge.",
+    );
+    settings.autonomous = true;
   }
   if (issue !== undefined) {
     requireThat(
@@ -106,7 +127,10 @@ export async function factory(
   const selected = await select(project, input);
   if (input.issue !== undefined && selected.issueState) return { job: selected };
   try {
-    const current = await operate(project, selected.id, { expectedUpdate: selected.updated });
+    const current = await operate(project, selected.id, {
+      expectedUpdate: selected.updated,
+      autonomous: selected.mode === "autonomous",
+    });
     return { job: await deliver(project, current) };
   } catch (error) {
     // A provider or network failure can follow a persisted transition.
@@ -132,6 +156,7 @@ export function factoryStatus(job: Job, error?: string) {
   return {
     id: job.id,
     mode: job.mode,
+    policyId: job.policy?.fingerprint,
     issue: job.issue ?? null,
     revision: job.issueDigest ?? digest(job.request),
     base: job.base,

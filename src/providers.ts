@@ -14,6 +14,7 @@ import {
 } from "./model.js";
 
 import { providerFor, writers } from "./review.js";
+import { visualImages, visualPrompt } from "./visual.js";
 export interface Reply {
   raw: string;
   usage?: Usage;
@@ -43,10 +44,13 @@ export function prompt(job: Job, role: Role) {
     checks: cfg.checks,
     protected_globs: cfg.protected ?? [],
     protect_existing_globs: cfg.protectExisting ?? [],
-    repository_paths_sample: git(job.worktree, "ls-files", "-z")
-      .split("\0")
-      .filter((n) => allowed(n))
-      .slice(0, 240),
+    repository_paths_sample:
+      job.mode === "autonomous"
+        ? job.policy!.files
+        : git(job.worktree, "ls-files", "-z")
+            .split("\0")
+            .filter((n) => allowed(n, cfg.protected))
+            .slice(0, 240),
     selected_current_sources: selected,
     prior_work: Object.fromEntries(
       Object.entries(job.outputs).filter(
@@ -57,6 +61,7 @@ export function prompt(job: Job, role: Role) {
     ),
     staged_diff: job.touched?.length ? patch(job) : "",
     last_checks: job.checkSummary,
+    browser_evidence: visualPrompt(job, role),
     issues_to_resolve: role === "repair" ? job.findings : [],
   };
   const contract = member(writers, role) ? editFormat : member(reviewers, role) ? reviewFormat : "";
@@ -172,6 +177,7 @@ export async function apiRequest(
   message: string,
   timeout: number,
   reviewModel?: string,
+  images?: Buffer[],
 ): Promise<Reply> {
   const { key, model } = apiSettings(provider, reviewModel);
   const openai = provider === "openai";
@@ -181,9 +187,33 @@ export async function apiRequest(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (openai) headers.Authorization = "Bearer " + key;
   else Object.assign(headers, { "x-api-key": key, "anthropic-version": "2023-06-01" });
+  // Keep the text-only contract for ordinary roles. PNGs only enter the request
+  // body, never the saved prompt, API trace, usage history or draft PR.
+  const content = images?.length
+    ? [
+        { type: openai ? "input_text" : "text", text: message },
+        ...images.map((image) =>
+          openai
+            ? {
+                type: "input_image",
+                image_url: "data:image/png;base64," + image.toString("base64"),
+              }
+            : {
+                type: "image",
+                source: { type: "base64", media_type: "image/png", data: image.toString("base64") },
+              },
+        ),
+      ]
+    : message;
+  const messages = [{ role: "user", content }];
   const body = openai
-    ? { model, input: message, store: false, max_output_tokens: 8192 }
-    : { model, max_tokens: 8192, messages: [{ role: "user", content: message }] };
+    ? {
+        model,
+        input: typeof content === "string" ? content : messages,
+        store: false,
+        max_output_tokens: 8192,
+      }
+    : { model, max_tokens: 8192, messages };
   const response = await fetch(url, {
     headers,
     method: "POST",
@@ -223,8 +253,14 @@ export const invoke: Invoke = async (job, role, message) => {
       message,
       cfg.timeoutSeconds,
       member(reviewers, role) ? cfg.reviewModel : undefined,
+      visualImages(job, role),
     );
-  const stdout = await executeProvider(invocation(p, cfg), job.worktree, message, cfg.timeoutSeconds);
+  const stdout = await executeProvider(
+    invocation(p, cfg),
+    job.worktree,
+    message,
+    cfg.timeoutSeconds,
+  );
   if (p === "codex") return parseCodex(stdout);
   if (p !== "claude") return { raw: stdout };
   let result: unknown;

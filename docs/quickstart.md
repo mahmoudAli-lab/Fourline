@@ -129,6 +129,7 @@ Select one of the following setups when initializing a new application.
 | Python standard library | `python` | `python -m unittest discover -v` |
 | FastAPI or pytest | `pytest` | `python -m pytest -q` |
 | Go or Rust | `go` or `rust` | `go test ./...` or `cargo test` |
+| [Blood walkthrough](blood.md) | `custom` | Add `blood check` and `blood test --engine vm` |
 | Other stack or mixed monorepo | `custom` | Supply your own checks before running a job |
 
 Without a profile, auto-detection looks at root-level manifests. Mixed or unknown stacks require explicit checks. Running init again preserves your existing files. Edit the configuration to change defaults.
