@@ -11,6 +11,14 @@ import type { Project } from "./project.js";
 export function hint(job: Job) {
   const { stage, id } = job;
   if (job.replacedBy) return "fourline show " + job.replacedBy;
+  if (job.delivery?.status === "needs-human") return job.pr ?? "fourline show " + id;
+  if (
+    job.delivery &&
+    (stage === "committed" ||
+      job.delivery.status === "checking" ||
+      (job.delivery.status === "draft" && job.delivery.mode === "merge"))
+  )
+    return "fourline run " + id;
   if (job.issueState === "changed") return "fourline refresh " + id;
   if (job.issueState) return "fourline sync --issue " + job.issue;
   if (paused(job)) return "fourline usage " + id;
@@ -59,6 +67,8 @@ export function brief(job: Job, details = false) {
   return {
     id,
     stage,
+    delivery: job.delivery && { mode: job.delivery.mode, status: job.delivery.status },
+    pr: job.pr,
     waiting: job.issueState ? null : (waiting ?? null),
     issueState: job.issueState,
     replacedBy: job.replacedBy,

@@ -5,11 +5,11 @@ import { requireThat, type Job } from "./model.js";
 import type { Project } from "./project.js";
 import { changed, verify } from "./workspace.js";
 
-export function runChecks(project: Project, job: Job) {
+export function runChecks(project: Project, job: Job, beforeMerge = false) {
   const root = verify(job),
     cfg = job.config;
   requireThat(job.authorizedTree === job.tree, "This tree has no approval to execute checks.");
-  const log = join(project.files(job.id), "checks-" + job.round + ".log");
+  const log = join(project.files(job.id), (beforeMerge ? "premerge-" : "checks-") + job.round + ".log");
   const records: string[] = [],
     findings: string[] = [];
   job.checkSummary = [];

@@ -8,6 +8,8 @@ import { basename } from "node:path";
 const trace = (record) => appendFileSync(process.env.FIXTURE_TRACE, JSON.stringify(record) + "\n");
 const data = JSON.parse(readFileSync(process.env.FIXTURE_DATA, "utf8"));
 let issueReads = 0;
+let ready = false;
+let merged = false;
 const roleOf = (prompt) => prompt.match(/Fourline role: (\w+)/)?.[1];
 const codex = (raw) =>
   result(
@@ -27,6 +29,10 @@ childProcess.spawnSync = (file, args, options) => {
     .toLowerCase()
     .replace(/\.exe$/, "");
   if (cmd === "git") {
+    if (args.includes("ls-remote") && data.remoteBase) {
+      trace({ cmd: "ls-remote", args });
+      return result(data.remoteBase + "\t" + args.at(-1));
+    }
     if (!args.includes("push")) return spawnSync(file, args, options);
     trace({ cmd: "push", args });
     return result("");
@@ -56,6 +62,37 @@ childProcess.spawnSync = (file, args, options) => {
     }
     if (key === "pr list") return result(JSON.stringify(data.existing ?? []));
     if (key === "pr create") return result(data.url);
+    if (key === "pr ready") {
+      ready = true;
+      return result("");
+    }
+    if (key === "pr merge") {
+      if (data.mergeDenied)
+        return { ...result(""), status: 1, stderr: "Branch policy refused merge" };
+      merged = !data.unconfirmed;
+      return result("");
+    }
+    if (key === "pr view" && data.pull) {
+      const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd, encoding: "utf8" }).stdout.trim();
+      return result(
+        JSON.stringify({
+          url: data.url,
+          state: merged ? "MERGED" : "OPEN",
+          isDraft: !ready,
+          isCrossRepository: false,
+          baseRefName: "main",
+          headRefName: "fourline/two",
+          baseRefOid: data.remoteBase,
+          headRefOid: head,
+          reviewDecision: "",
+          mergeStateStatus: "CLEAN",
+          statusCheckRollup: [
+            { __typename: "CheckRun", status: "COMPLETED", conclusion: "SUCCESS" },
+          ],
+          ...data.pull,
+        }),
+      );
+    }
   }
   if (data.replies && (cmd === "claude" || cmd === "codex")) {
     const value = data.replies[roleOf(input)];
@@ -67,6 +104,22 @@ childProcess.spawnSync = (file, args, options) => {
   if (cmd === "claude") return result(JSON.stringify(data.claude));
   if (cmd === "codex") return codex(JSON.stringify(data.codex));
   throw Error("Unexpected external command in offline test: " + cmd);
+};
+// Keep real command adapters asynchronous. Intercept only the two external model CLIs.
+const execFile = childProcess.execFile;
+childProcess.execFile = (file, args, options, done) => {
+  if (!/^(claude|codex)(\.exe)?$/i.test(basename(file))) return execFile(file, args, options, done);
+  return {
+    stdin: {
+      on() {
+        return this;
+      },
+      end(input) {
+        const response = childProcess.spawnSync(file, args, { ...options, input });
+        queueMicrotask(() => done(null, response.stdout, response.stderr));
+      },
+    },
+  };
 };
 syncBuiltinESMExports();
 

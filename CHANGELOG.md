@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Run automated reviewers concurrently and include separate UI and UX reviews alongside accessibility on interface changes. Capped jobs and manual responses retain sequential processing.
+- Select `--auto-pr` or `--auto-merge` on new jobs to publish at commit approval. Automatic merging requires passing checks and an unchanged, eligible PR. Existing jobs and workflows default to local commits.
+
 ## [0.5.0](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.5.0)
 
 - Run `npx fourline demo` to build a token budget check for a sample AI agent. The new [30-second walkthrough](assets/fourline-demo.gif) shows planning, a failing test, repair, review and a local commit. The demo scripts the approvals and model responses.

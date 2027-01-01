@@ -218,7 +218,10 @@ flowchart LR
   J --> G
   I -->|Pass| K{Approve commit}
   K --> L[Local branch]
-  L -->|Explicit pr command| M[Draft PR]
+  L -->|Explicit or automatic PR| M[Draft PR]
+  M -->|Opt-in merge| N{Remote and local checks}
+  N -->|Passed and eligible| O[Squash merge]
+  N -->|Blocked| P[Human review]
 ```
 
 | Decision | What to inspect | How to continue |
@@ -228,7 +231,29 @@ flowchart LR
 | Checks | Full patch and configured commands | `fourline approve dates checks` |
 | Commit | Test results, reviews and PR summary | `fourline approve dates commit` |
 
-Approving advances the job to its next stop. A repair needs a fresh review of its changes. To request a revision, use `fourline feedback dates "Allow identical start and end dates"`. You can stop after a local commit. The optional `fourline pr dates` pushes to GitHub and opens a draft. Fourline never merges or deploys.
+Approving advances the job to its next stop. A repair needs a fresh review of its changes. To request a revision, use `fourline feedback dates "Allow identical start and end dates"`. You can stop after a local commit. The optional `fourline pr dates` pushes to GitHub and opens a draft. The default stops there. Fourline never deploys.
+
+## Parallel review and GitHub delivery
+
+**Unreleased CLI features.** Build this branch from source to try them. The published v0.5.0 package keeps its existing behavior.
+
+After checks pass, the runner requests code review plus the specialists the change needs. UI changes get separate visual design, user experience and accessibility reviews. Automated reviewers run in parallel on the same diff unless a spending limit requires one call at a time. Manual reviewers respond individually. Every requested reviewer must pass.
+
+Choose delivery when creating a job in a trusted GitHub checkout. These examples assume an initialized project and authenticated provider.
+
+```sh
+fourline new filters "Keep search filters when returning from a result" --auto-pr
+fourline run filters
+```
+
+To allow a squash merge as well, use the following on an eligible issue.
+
+```sh
+fourline sync --issue 42 --auto-merge
+fourline run gh-42
+```
+
+Keep the four approvals. With either option, **approving the commit publishes the branch and draft PR**. With `--auto-merge`, Fourline also checks GitHub, repeats local checks and attempts to merge the reviewed commit. High-risk changes, sensitive paths, stale revisions and failed checks stop for a human. Read the [delivery rules and recovery steps](docs/operations.md#automatic-github-delivery) before enabling this.
 
 ## Choose a runner provider
 
@@ -290,10 +315,11 @@ src/
   usage.ts            Provider usage reports, pricing and budgets
   ci.ts               Failure analysis and linked repair jobs
   github.ts           Issue import, revisions and draft pull requests
+  delivery.ts         Opt-in GitHub delivery and guarded squash merges
   issues.ts           Live issue checks and private comparisons
   review.ts           Reviewer separation and review evidence
   dashboard.ts        Private HTML snapshots
-assets/roles/         Ten focused role prompts
+assets/roles/         Twelve focused role prompts
 examples/             .NET + React, FastAPI, Ollama and a sample brief
 docs/                 Setup, architecture, providers and recovery
 spec/                 Offline tests with real temporary Git repositories

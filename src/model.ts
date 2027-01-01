@@ -1,6 +1,7 @@
 export const reserved = /^(con|aux|prn|nul|(?:lpt|com)[0-9])$/i;
 export const providers = ["manual", "claude", "codex", "openai", "anthropic", "command"] as const;
 export type Provider = (typeof providers)[number];
+export const reviewers = ["review", "security", "accessibility", "ui", "ux"] as const;
 export const roles = [
   "intake",
   "story",
@@ -9,12 +10,9 @@ export const roles = [
   "frontend",
   "tests",
   "repair",
-  "review",
-  "security",
-  "accessibility",
+  ...reviewers,
 ] as const;
 export type Role = (typeof roles)[number];
-export const reviewers = ["review", "security", "accessibility"] as const;
 export type Reviewer = (typeof reviewers)[number];
 export const gates = {
   "approve-story": "story",
@@ -121,8 +119,14 @@ export interface Job {
   verifiedTree?: string;
   commit?: string;
   pr?: string;
+  delivery?: {
+    mode: "draft" | "merge";
+    status: "pending" | "draft" | "checking" | "needs-human" | "merged";
+    reason?: string;
+  };
 }
 export interface Options {
+  delivery?: "draft" | "merge";
   provider?: Provider;
   reviewer?: Provider;
   independentReview?: boolean;

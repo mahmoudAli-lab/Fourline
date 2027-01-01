@@ -52,10 +52,10 @@ test("strict reviewers receive the story, plan, diff and checks without the auth
   p.create("two", "--provider", "claude", "--reviewer", "codex", "--independent-review");
   const job = p.advance("run", "story", "plan", "checks");
   assert.equal(job.stage, "approve-commit");
-  assert.deepEqual(job.reviewers, ["review", "security", "accessibility"]);
+  assert.deepEqual(job.reviewers, ["review", "security", "accessibility", "ui", "ux"]);
   assert.equal(JSON.parse(p.run("status", "--json"))[0].independentReview, true);
   const reviews = calls().filter((c) => c.cmd === "codex");
-  assert.equal(reviews.length, 3);
+  assert.equal(reviews.length, 5);
   for (const call of reviews) {
     const data = JSON.parse(call.input.split("## Job data (JSON)\n")[1]);
     assert.deepEqual(Object.keys(data.prior_work), ["intake", "story", "plan"]);

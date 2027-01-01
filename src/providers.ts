@@ -1,5 +1,5 @@
 import { readUsage, type Usage } from "./usage.js";
-import { asset, execute, git, json } from "./core.js";
+import { asset, executeProvider, git, json } from "./core.js";
 import { allowed, patch, source } from "./workspace.js";
 import {
   isObject,
@@ -224,10 +224,7 @@ export const invoke: Invoke = async (job, role, message) => {
       cfg.timeoutSeconds,
       member(reviewers, role) ? cfg.reviewModel : undefined,
     );
-  const { stdout } = execute(invocation(p, cfg), job.worktree, {
-    input: message,
-    timeout: cfg.timeoutSeconds,
-  });
+  const stdout = await executeProvider(invocation(p, cfg), job.worktree, message, cfg.timeoutSeconds);
   if (p === "codex") return parseCodex(stdout);
   if (p !== "claude") return { raw: stdout };
   let result: unknown;

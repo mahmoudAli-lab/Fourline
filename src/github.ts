@@ -45,6 +45,11 @@ async function importIssue(project: Project, repo: string, item: Issue, opts: Op
       return current;
     });
     if (!job.replacedBy) {
+      if (opts.delivery)
+        requireThat(
+          job.delivery?.mode === opts.delivery,
+          "Job " + id + " has a different delivery policy. Sync cannot change it.",
+        );
       if (opts.independentReview || opts.reviewModel !== undefined)
         requireThat(
           job.config.independentReview &&
@@ -137,72 +142,76 @@ interface Pull {
   isCrossRepository: boolean;
 }
 export function publish(project: Project, id: string) {
-  return locked(project.lock(id), () => {
-    const job = project.read(id);
-    if (job.stage === "published") return job.pr!;
+  return locked(project.lock(id), () => openDraft(project, project.read(id)));
+}
+
+// Caller holds the job lock across the push, PR lookup and state change.
+export function openDraft(project: Project, job: Job) {
+  const id = job.id;
+  if (job.stage === "published") return job.pr!;
+  requireThat(
+    job.stage === "committed" && job.commit && job.baseBranch,
+    "A reviewed local commit and a named base branch are required.",
+  );
+  checkReviewEvidence(job);
+  const root = verify(job),
+    repo = origin(root);
+  requireThat(!job.origin || repo === job.origin, "The origin no longer matches the issue source.");
+  requireThat(
+    git(root, "rev-parse", "HEAD^{tree}") === job.verifiedTree,
+    "The commit does not match the reviewed tree.",
+  );
+  assertCurrent(project, job);
+  const pulls: Pull[] = JSON.parse(
+    gh(
+      root,
+      repo,
+      "pr",
+      "list",
+      "--state",
+      "open",
+      "--head",
+      job.branch,
+      "--base",
+      job.baseBranch,
+      "--json",
+      "url,headRefOid,isCrossRepository",
+    ),
+  );
+  let url: string;
+  if (pulls.length) {
+    const matching = pulls.filter((pr) => !pr.isCrossRepository && pr.headRefOid === job.commit);
     requireThat(
-      job.stage === "committed" && job.commit && job.baseBranch,
-      "A reviewed local commit and a named base branch are required.",
+      matching.length === 1,
+      "A different open pull request uses this branch. Inspect it on GitHub.",
     );
-    checkReviewEvidence(job);
-    const root = verify(job),
-      repo = origin(root);
-    requireThat(!job.origin || repo === job.origin, "The origin no longer matches the issue source.");
-    requireThat(
-      git(root, "rev-parse", "HEAD^{tree}") === job.verifiedTree,
-      "The commit does not match the reviewed tree.",
-    );
+    url = matching[0].url;
+  } else {
+    const body = join(project.files(id), "pull-request.md");
+    requireThat(existsSync(body), "Missing pull-request.md.");
     assertCurrent(project, job);
-    const pulls: Pull[] = JSON.parse(
-      gh(
-        root,
-        repo,
-        "pr",
-        "list",
-        "--state",
-        "open",
-        "--head",
-        job.branch,
-        "--base",
-        job.baseBranch,
-        "--json",
-        "url,headRefOid,isCrossRepository",
-      ),
+    git(root, "push", "origin", job.commit + ":refs/heads/" + job.branch);
+    assertCurrent(project, job);
+    url = gh(
+      root,
+      repo,
+      "pr",
+      "create",
+      "--draft",
+      "--base",
+      job.baseBranch,
+      "--head",
+      job.branch,
+      "--title",
+      "Implement reviewed task " + id,
+      "--body-file",
+      body,
     );
-    let url: string;
-    if (pulls.length) {
-      const matching = pulls.filter((pr) => !pr.isCrossRepository && pr.headRefOid === job.commit);
-      requireThat(
-        matching.length === 1,
-        "A different open pull request uses this branch. Inspect it on GitHub.",
-      );
-      url = matching[0].url;
-    } else {
-      const body = join(project.files(id), "pull-request.md");
-      requireThat(existsSync(body), "Missing pull-request.md.");
-      assertCurrent(project, job);
-      git(root, "push", "origin", job.commit + ":refs/heads/" + job.branch);
-      assertCurrent(project, job);
-      url = gh(
-        root,
-        repo,
-        "pr",
-        "create",
-        "--draft",
-        "--base",
-        job.baseBranch,
-        "--head",
-        job.branch,
-        "--title",
-        "Implement reviewed task " + id,
-        "--body-file",
-        body,
-      );
-    }
-    job.pr = url;
-    job.stage = "published";
-    event(job, "published", { url });
-    project.save(job);
-    return url;
-  });
+  }
+  job.pr = url;
+  job.stage = "published";
+  if (job.delivery) job.delivery.status = "draft";
+  event(job, "published", { url });
+  project.save(job);
+  return url;
 }
