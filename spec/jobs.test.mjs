@@ -112,7 +112,7 @@ test("a high-risk fullstack change routes all reviews and requires fresh checks 
   const first = p.advance("run", "story", "plan", "checks");
   assert.equal(first.waiting, "security");
   assert.ok(first.outputs.frontend);
-  assert.deepEqual(first.reviewers, ["review", "security", "accessibility"]);
+  assert.deepEqual(first.reviewers, ["review", "security", "accessibility", "ui", "ux"]);
   p.respond({ verdict: "changes", summary: "Add a guard." });
   assert.equal(p.job().waiting, "repair");
   assert.match(read(p.file("prompt.md")), /Add a guard/);

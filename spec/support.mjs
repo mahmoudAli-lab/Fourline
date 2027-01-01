@@ -24,6 +24,8 @@ const replies = {
   review: pass,
   security: pass,
   accessibility: pass,
+  ui: pass,
+  ux: pass,
 };
 
 export const read = (path) => readFileSync(path, "utf8");
