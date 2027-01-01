@@ -197,6 +197,8 @@ function age(d){
  return m<1?"Just now":m<60?m+"m ago":m<1440?Math.floor(m/60)+"h ago":Math.floor(m/1440)+"d ago";
 }
 function state(j){
+ if(j.delivery?.status==="needs-human")return "wait";
+ if(j.delivery?.status==="checking")return "active";
  if(j.issueState||j.budgetPause)return "bad";
  if(["committed","published","superseded"].includes(j.stage))return "good";
  if(["blocked","declined"].includes(j.stage))return "bad";
@@ -204,6 +206,9 @@ function state(j){
  return "active";
 }
 function chip(j){
+ if(j.delivery?.status==="merged")return el("span","chip good","Merged");
+ if(j.delivery?.status==="needs-human")return el("span","chip wait","Human review");
+ if(j.delivery?.status==="checking")return el("span","chip active","Waiting for CI");
  if(j.budgetPause&&!j.issueState)return el("span","chip bad","Usage paused");
  if(j.issueState)return el("span","chip bad","Issue "+j.issueState);
  const names={"approve-story":"Story approval","approve-plan":"Plan approval","approve-checks":"Check approval",
@@ -214,11 +219,11 @@ function flow(j){
  const stages=[
   ["Story","file","intake","story","approve-story","needs-info","declined"],
   ["Plan","repo","plan","approve-plan"],["Build","build","backend","frontend","tests","repair"],
-  ["Checks","active","approve-checks","checks"],["Review","search","review","security","accessibility"],
+  ["Checks","active","approve-checks","checks"],["Review","search","review","security","accessibility","ui","ux"],
   ["Commit","commit","approve-commit"]];
  const last=j.events.at(-1)?.action;
  const stage=j.issueState?"approve-story":j.stage==="blocked"?(j.commit?"approve-commit":last==="checks"?"checks":stages[4].includes(last)?last:"repair"):j.stage;
- const current=state(j)==="good"?stages.length:stages.findIndex(g=>g.slice(2).includes(stage));
+ const current=state(j)==="good"||j.stage==="published"?stages.length:stages.findIndex(g=>g.slice(2).includes(stage));
  const strip=el("div","flow");strip.setAttribute("aria-label","Job progress");
  stages.forEach(([title,symbol],i)=>{
   const stopped=i===current&&state(j)==="bad",done=i<current;
@@ -235,24 +240,27 @@ function nextAction(j){
   "approve-story":["Review the story","Check the acceptance criteria before planning."],
   "approve-plan":["Review the plan","Confirm the affected files, design choices and tests."],
   "approve-checks":["Inspect the patch",j.execution==="docker"?"Checks run in Docker without networking. Review the patch and commands first.":"Approving checks runs project code locally. Review every command and change."],
-  "approve-commit":["Review the local commit","Checks and reviews passed. Inspect the patch and PR notes before committing."],
+  "approve-commit":["Review the commit",j.delivery?"Approval pushes the commit and opens a draft PR"+(j.delivery.mode==="merge"?" with automatic squash merge after checks.":"."):"Checks and reviews passed. Inspect the patch and PR notes before committing."],
   superseded:["Open the new revision","The previous worktree and approvals are preserved for reference."],
   changed:["Requirements changed","Run fourline show "+j.id+" to locate the private issue diff. Refresh only after reading it. The new job needs fresh approvals."],
   closed:["Issue closed","Work is paused. Check the issue on GitHub before retrying."],
   unavailable:["Issue unavailable","Check GitHub access and the repository origin, then retry."],
-  committed:["Inspect the local branch","This commit is local. Review the diff before opening a draft pull request."],
+  committed:j.delivery?["Resume delivery","Verify the target repository before retrying."]:["Inspect the local branch","This commit is local. Review the diff before opening a draft pull request."],
   published:["Draft pull request","Review the draft and remote checks in GitHub."],
   blocked:["Inspect the blocker","Check the latest findings and logs before deciding on a repair."],
   declined:["Review the intake decision","Inspect the reason before revising the brief."],
   "needs-info":["Clarify the brief","Check the outstanding question and supply your answer."]
  };
- const [name,info]=j.issueState?status[j.issueState]:j.budgetPause?[j.budgetPause,"Automatic calls paused. Inspect the job’s costs and limits before resuming."]:j.waiting?["Reply to "+label(j.waiting),"Read the pending prompt, then save the assistant’s response in reply.txt."]:
+ if(j.delivery?.status==="merged")status.published=["Merged","GitHub confirmed the merge."];
+ if(j.delivery?.status==="needs-human")status.published=["Human review needed","Inspect the PR and run fourline show "+j.id+" for details."];
+ if(j.delivery?.status==="checking")status.published=["Waiting for GitHub","Resume to check the reviewed PR again."];
+ const [name,info]=j.delivery?.status==="needs-human"?status.published:j.issueState?status[j.issueState]:j.budgetPause?[j.budgetPause,"Automatic calls paused. Inspect the job’s costs and limits before resuming."]:j.waiting?["Reply to "+label(j.waiting),"Read the pending prompt, then save the assistant’s response in reply.txt."]:
   status[j.stage]||["Resume the job","Continue from "+label(j.stage)+". The next provider call may incur charges."];
  const box=el("section","decision"),heading=el("h3","with-icon");
  heading.append(icon("next"),el("span","",name));
  const bar=el("div","terminal"),button=el("button","copy"),word=el("span","","Copy");
  const value=!j.issueState&&!j.budgetPause&&(state(j)==="bad"||j.stage==="needs-info")?"fourline show "+j.id:j.next;
- const code=el("code","",value);button.setAttribute("aria-label","Copy "+(j.stage==="published"?"link":"command"));
+ const code=el("code","",value);button.setAttribute("aria-label","Copy "+(value.startsWith("https://")?"link":"command"));
  button.append(icon("copy"),word);
  button.onclick=async()=>{
   let copied=true;
@@ -314,7 +322,7 @@ function renderPane(j){
    pane.append(note("Private notes are hidden","Use fourline show "+j.id+" to inspect this job. To include story, plan and review notes for all jobs, run fourline board --details --open. Keep that file private."));
    return;
   }
-  const names={story:"Acceptance criteria",plan:j.stage==="approve-plan"?"Proposed plan":"Technical plan",planChanges:"Changes from the approved plan",review:"Code review",security:"Security review",accessibility:"Accessibility review",backend:"Backend",frontend:"Frontend",tests:"Tests",repair:"Latest repair"};
+  const names={story:"Acceptance criteria",plan:j.stage==="approve-plan"?"Proposed plan":"Technical plan",planChanges:"Changes from the approved plan",review:"Code review",security:"Security review",accessibility:"Accessibility review",ui:"UI review",ux:"UX review",backend:"Backend",frontend:"Frontend",tests:"Tests",repair:"Latest repair"};
   pane.append(el("p","sub note","Latest notes by role. Earlier reviews may predate a repair. Check the activity timeline before approval."));
   for(const [role,title] of Object.entries(names))if(j.notes[role])pane.append(note(title,j.notes[role]));
   if(!Object.keys(j.notes).length)pane.append(note("Awaiting a story","The first brief will appear after the story step."));
