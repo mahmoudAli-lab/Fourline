@@ -144,6 +144,7 @@ export function dockerSession(job: Job, cfg: Docker) {
   }
   try {
     image = inspectImage(cwd, cfg);
+    requireThat(!job.policy || image === job.policy.image, "Docker image changed since approval.");
     manifest = snapshot(job, dir);
     const memory = cfg.memoryMb ?? 1024;
     launched = true;

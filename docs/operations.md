@@ -14,6 +14,11 @@ Run commands inside the application checkout. Use `fourline -C /path/to/repo COM
 | `fourline ci ID --run 123456789` | Analyze a failed workflow at the same revision. Use `--log FILE` for other CI services or `--from JOB` for a committed parent. |
 | `fourline factory "task" --id ID` | Create or resume one supervised job and run it to the next stop. Also accepts a brief file or issue. |
 | `fourline factory --resume ID --json` | Continue one existing job using its saved settings, including any pending delivery. Use `show` for read-only inspection. |
+| `fourline factory "task" --mode plan-only` | Preview a change without creating a job. See [planning](planning.md). |
+| `fourline authorize --issue 42 --allow src/counter.js --auto-pr` | Preview the permissions for one job. [Review the policy](autonomy.md) before confirming it. |
+| `fourline factory --issue 42 --mode autonomous --auto-pr` | Run an already authorized issue to a draft or a stop. |
+| `fourline refresh gh-42 --supervised` | Restart an uncommitted autonomous issue with fresh human approvals. |
+| `fourline board --live --open` | Open the [live local dashboard](live.md) with supervised controls. |
 | `fourline new ID "task"` | Snapshot local settings and create a worktree from the committed revision. Use `--file brief.md` instead of inline text. |
 | `fourline sync --issue 42` | Import a single open GitHub issue as `gh-42`. |
 | `fourline refresh gh-42` | Start a new revision for changed issue requirements. Preserve the old job. |
@@ -37,6 +42,16 @@ Job IDs use lowercase letters, digits and hyphens, up to 48 characters, starting
 
 See [runner controls](runner-controls.md) for the version 2 settings, spending limits, Docker prerequisites and CI repair examples.
 
+## Choose how the factory runs
+
+Supervised mode remains the default. The other modes and live controls are a source preview for v0.7.0. Build with `npm ci` in the Fourline checkout and use `node /path/to/Fourline/dist/cli.js` in place of `fourline` when trying them.
+
+| Mode | Who decides | Result |
+| --- | --- | --- |
+| [Plan-only](planning.md) | You review a proposed plan before starting any work. | No saved job, edits, tests or Git writes. |
+| [Supervised](#supervised-factory) | You approve the story, plan, checks and commit in the CLI or [live dashboard](live.md). | A local commit by default. Choose delivery when starting the job. |
+| [Autonomous](autonomy.md) | You confirm the exact policy for one low-risk task in advance. | A local commit or an explicitly authorized issue draft. No merge. |
+
 ## Supervised factory
 
 [Install the v0.6.0 CLI](../README.md#install-the-optional-runner) or use `npx fourline@0.6.0` in place of `fourline`. Use a trusted Git checkout with a first commit. Run `fourline init` once, review the project configuration and run `fourline doctor`. An automatic provider can make billable calls as soon as the job starts. With `manual`, Fourline writes a prompt and waits for [your reply](providers.md#manual-chatgpt-claude-or-another-assistant).
@@ -48,9 +63,9 @@ Choose **one** input. The command starts only the selected job.
 | `fourline factory "Keep search filters" --id filters` | A local name. A different task cannot reuse it. |
 | `fourline factory --file brief.md --include src/search.ts` | Without `--id`, a short hash of the trimmed task text identifies a local job. Identical file and inline text share a job. Give a new ID to rerun the same task from a new base. |
 | `fourline factory --issue 42 --mode supervised --auto-pr` | Open issue 42 from the GitHub origin. The first job is `gh-42`. After a refresh, follow the current ID, such as `gh-42-r2`. |
-| `fourline factory --resume filters --json` | Use the exact saved ID and settings. Only `--mode supervised` and `--json` are accepted as job options on resume. |
+| `fourline factory --resume filters --json` | Use the exact saved ID and settings. Only the matching mode and `--json` are accepted as job options on resume. |
 
-`supervised` is the default and the only supported execution mode. Older jobs retain all four decisions. You can set `--provider`, `--reviewer`, `--independent-review`, `--review-model` and repeated `--include` paths when creating a job. Repeating the original command preserves the snapshot and any completed work. Conflicting options stop the run. Repeat the original delivery flag or use `--resume ID` after inspecting `fourline show ID`. Resuming can retry a pending push, draft or guarded merge.
+`supervised` is the default. Older jobs retain all four decisions. You can set `--provider`, `--reviewer`, `--independent-review`, `--review-model` and repeated `--include` paths when creating a job. Repeating the original command preserves the snapshot and any completed work. Conflicting options stop the run. Repeat the original delivery flag or use `--resume ID` after inspecting `fourline show ID`. Resuming can retry a pending push, draft or guarded merge.
 
 For the issue example, inspect `fourline show gh-42` and follow the current prompt. Run each command below only when the corresponding decision is pending and you have reviewed it.
 

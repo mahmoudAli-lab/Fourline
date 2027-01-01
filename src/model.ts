@@ -21,7 +21,7 @@ export const gates = {
   "approve-commit": "commit",
 } as const;
 export function pendingApproval(job: Job) {
-  if (job.mode !== "supervised" || job.issueState || !Object.hasOwn(gates, job.stage)) return null;
+  if (job.issueState || !Object.hasOwn(gates, job.stage)) return null;
   return gates[job.stage as keyof typeof gates];
 }
 export type Stage =
@@ -42,6 +42,7 @@ export interface Config {
   roleProviders: Partial<Record<Role, Provider>>;
   command?: string[];
   usage?: import("./usage.js").Meter;
+  visual?: import("./visual.js").VisualConfig;
   execution?: import("./isolation.js").Docker;
   checks: string[][];
   protected?: string[];
@@ -68,7 +69,8 @@ export interface Result {
 export interface LogEvent {
   at: string;
   action: string;
-  approvalSource?: "cli" | "demo";
+  approvalSource?: "cli" | "dashboard" | "policy" | "demo";
+  policyId?: string;
   provider?: string;
   model?: string;
   requestedModel?: string;
@@ -91,7 +93,9 @@ export interface LogEvent {
 }
 export interface Job {
   version: 1 | 2;
-  mode: "supervised";
+  mode: "supervised" | "autonomous";
+  policy?: import("./autonomy.js").Grant;
+  visual?: import("./visual.js").VisualEvidence;
   id: string;
   request: string;
   include: string[];
@@ -132,6 +136,7 @@ export interface Job {
   };
 }
 export interface Options {
+  autonomous?: boolean;
   delivery?: "draft" | "merge";
   provider?: Provider;
   reviewer?: Provider;

@@ -1,3 +1,4 @@
+import { beginVisual } from "./visual.js";
 import { dockerSession, isolationLabel } from "./isolation.js";
 import { join } from "node:path";
 import { atomic, childEnv, clean, duration, execute, message } from "./core.js";
@@ -9,10 +10,14 @@ export function runChecks(project: Project, job: Job, beforeMerge = false) {
   const root = verify(job),
     cfg = job.config;
   requireThat(job.authorizedTree === job.tree, "This tree has no approval to execute checks.");
-  const log = join(project.files(job.id), (beforeMerge ? "premerge-" : "checks-") + job.round + ".log");
+  const log = join(
+    project.files(job.id),
+    (beforeMerge ? "premerge-" : "checks-") + job.round + ".log",
+  );
   const records: string[] = [],
     findings: string[] = [];
   job.checkSummary = [];
+  const capture = beginVisual(project, job, beforeMerge);
   let session: ReturnType<typeof dockerSession> | undefined;
   try {
     if (cfg.execution) {
@@ -27,7 +32,7 @@ export function runChecks(project: Project, job: Job, beforeMerge = false) {
         const result = session
           ? session.run(argv)
           : execute(argv, root, {
-              env: childEnv(),
+              env: { ...childEnv(), ...(argv === cfg.checks.at(-1) ? capture?.env : {}) },
               check: false,
               timeout: cfg.timeoutSeconds,
             });
@@ -40,6 +45,7 @@ export function runChecks(project: Project, job: Job, beforeMerge = false) {
           exit = 1;
           output += "\nNo tests discovered. Check the discovery directory.";
         }
+        if (!exit && argv === cfg.checks.at(-1)) capture?.finish();
       } catch (e) {
         if (session) throw e;
         exit = -1;

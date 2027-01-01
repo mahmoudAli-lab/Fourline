@@ -114,7 +114,7 @@ After the approved checks pass, the runner always asks `review` to check correct
 | `ux` | Task flow, feedback, validation and recovery |
 | `accessibility` | Focus, keyboard operation and accessible names |
 
-Each role gets its own instructions and the same proposed diff and check results. Source reviews cannot establish how a page renders. Include real browser checks in the project when needed. Use `roleProviders.ui` or `roleProviders.ux` for dedicated routes. If omitted, these inherit the accessibility route, then the job default. The `--reviewer` option overrides all five routes.
+Each role gets its own instructions and the same proposed diff and check results. Source reviews cannot establish how a page renders. In the v0.7.0 source preview, [add a browser check and screenshots](visual.md) to give all three specialists evidence from a real interaction. Use `roleProviders.ui` or `roleProviders.ux` for dedicated routes. If omitted, these inherit the accessibility route, then the job default. The `--reviewer` option overrides all five routes.
 
 Up to five automated reviews can run concurrently per job. Account for this when choosing `--jobs` or using a local model. Each role can incur a separate charge. For a token or cost limit, the runner checks the budget before each call and runs them in sequence. Manual roles retain one prompt at a time. One reviewer requesting changes sends all findings to a single repair round. When a provider fails, resume with `fourline run ID` to request only missing verdicts on the current tree and round. A changed patch needs approval, new checks and new reviews.
 

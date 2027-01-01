@@ -134,11 +134,23 @@ fourline factory --issue 42 --include src/booking.ts --auto-pr
 
 Run `fourline board --open` in your project to see pending decisions, changed files and check history. The dashboard is a read-only HTML snapshot. Rerun the command to refresh it and approve changes in the terminal. To explore six sample jobs without a project, use `fourline board --sample --open`.
 
+## Try the v0.7.0 preview from source
+
+The npm release above still uses the supervised workflow. To try the preview, run `npm ci` in this checkout and use `node /path/to/Fourline/dist/cli.js` in place of `fourline` in these guides.
+
+| Goal | Start here |
+| --- | --- |
+| Preview a task without creating a job or branch | [Plan-only mode](docs/planning.md) |
+| Authorize one low-risk issue to become a draft PR | [Autonomous mode](docs/autonomy.md) |
+| Watch jobs, approve a patch, give feedback or resume work | [Live dashboard](docs/live.md) |
+| Test a keyboard flow and review screenshots at two screen sizes | [Browser reviews](docs/visual.md) |
+
 ## More ways to use Fourline
 
 | Goal | Guide |
 | --- | --- |
 | Run code, security, UI, UX and accessibility reviews in parallel when relevant | [Specialist reviewers](docs/providers.md#parallel-reviewers) |
+| Run a Blood compiler check and VM tests in a separate worktree | [Blood project walkthrough](docs/blood.md) |
 | Build with Claude Code and require Codex to review the patch | [Independent review](docs/providers.md#require-an-independent-reviewer) |
 | Investigate a failed GitHub Actions run or a redacted CI log | [CI repair jobs](docs/runner-controls.md#turn-failed-ci-into-a-repair-job) |
 | Track token use and set spending limits | [Usage and budgets](docs/runner-controls.md#track-usage-and-set-limits) |

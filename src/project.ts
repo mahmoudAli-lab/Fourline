@@ -1,3 +1,4 @@
+import { validateVisual } from "./visual.js";
 import { validateMeter } from "./usage.js";
 import { inspectImage, isolationLabel, validateExecution } from "./isolation.js";
 import { checkRequestedModels, validateReview } from "./review.js";
@@ -39,12 +40,13 @@ function validateConfig(cfg: unknown): asserts cfg is Config {
   );
   // A v1 runner silently ignores unknown fields. Prevent a downgrade from
   // turning isolated checks into host commands or dropping a spending limit.
-  const enhanced = cfg.execution !== undefined || cfg.usage !== undefined;
+  const enhanced =
+    cfg.execution !== undefined || cfg.usage !== undefined || cfg.visual !== undefined;
   requireThat(
     cfg.version === (enhanced ? 2 : 1),
     enhanced
-      ? "Set version to 2 for execution or usage settings. Older runners cannot enforce them."
-      : "Use version 1 for legacy configuration, or version 2 with execution or usage settings.",
+      ? "Set version to 2 for execution, usage or visual settings. Older runners cannot enforce them."
+      : "Use version 1 for legacy configuration, or version 2 with execution, usage or visual settings.",
   );
   if (enhanced) {
     const known = new Set([
@@ -63,6 +65,7 @@ function validateConfig(cfg: unknown): asserts cfg is Config {
       "shareFailureOutput",
       "context",
       "usage",
+      "visual",
       "execution",
     ]);
     for (const key of Object.keys(cfg))
@@ -113,6 +116,7 @@ export function validate(cfg: unknown, history: LogEvent[] = []): asserts cfg is
   validateConfig(cfg);
   validateExecution(cfg.execution);
   validateMeter(cfg.usage);
+  validateVisual(cfg);
   validateReview(cfg, history);
 }
 
@@ -316,8 +320,12 @@ export class Project {
     // Jobs saved before the mode field already require all four approvals.
     if (job.mode === undefined) job.mode = "supervised";
     requireThat(
-      job.mode === "supervised",
-      "Unsupported saved job mode. Only supervised is available.",
+      (job.mode === "supervised" && !job.policy) ||
+        (job.mode === "autonomous" &&
+          job.policy &&
+          job.version === 2 &&
+          (!job.delivery || (job.issue && job.delivery.mode === "draft"))),
+      "Unsupported saved job mode or missing autonomous policy.",
     );
     validate(job.config, job.history);
     if (job.delivery !== undefined) {

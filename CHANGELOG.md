@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Preview a task, file or issue with [plan-only mode](docs/planning.md). The default outline works offline for local tasks.
+- Pre-authorize one low-risk issue for [autonomous execution](docs/autonomy.md) with scoped edits, Docker checks, spending limits and optional draft delivery. Restart uncommitted issues under supervision when needed.
+- Follow updates, approve supervised jobs, give feedback and resume from a [local live dashboard](docs/live.md).
+- Add [browser checks and screenshot reviews](docs/visual.md) for UI, UX and accessibility with explicit consent for automated image sharing.
+
 ## [0.6.0](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.6.0)
 
 - Start or resume one supervised job with `fourline factory`. Choose a task, file or GitHub issue. Get the next action and stop reason in text or JSON. All four decisions still require explicit approval.
