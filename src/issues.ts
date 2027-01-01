@@ -126,10 +126,10 @@ export function issueWarning(project: Project, job: Job) {
   return "";
 }
 
-export function assertCurrent(project: Project, job: Job) {
+export function assertCurrent(project: Project, job: Job, beforeMerge = false) {
   let source = job;
   const seen = new Set<string>();
-  while (source.ci?.parent && job.stage !== "published") {
+  while (source.ci?.parent && (beforeMerge || job.stage !== "published")) {
     requireThat(!seen.has(source.id), "Invalid CI repair chain.");
     seen.add(source.id);
     const parent = project.read(source.ci.parent);
@@ -156,7 +156,7 @@ export function assertCurrent(project: Project, job: Job) {
     }
   }
   if (job.stage === "superseded") throw new Error(issueWarning(project, job));
-  if (job.issue == null || job.stage === "published") return;
+  if (job.issue == null || (!beforeMerge && job.stage === "published")) return;
   inspectIssue(project, job);
   requireThat(!job.issueState, issueWarning(project, job));
 }

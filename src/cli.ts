@@ -7,6 +7,7 @@ import { clean, json, message, read, root } from "./core.js";
 import { board, brief, hint } from "./dashboard.js";
 import { ciJob } from "./ci.js";
 import { demo } from "./demo.js";
+import { deliver } from "./delivery.js";
 import { create, operate, switchProvider } from "./engine.js";
 import { issueWarning } from "./issues.js";
 import { publish, refresh, sync } from "./github.js";
@@ -26,16 +27,16 @@ const commands: Record<string, [string, number, number, string]> = {
   doctor: ["  Check configuration and executables", 0, 0, ""],
   refresh: ["ID  Start a fresh revision of a changed GitHub issue", 1, 1, ""],
   new: [
-    "ID (TASK | --file PATH) [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID]",
+    "ID (TASK | --file PATH) [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID] [--auto-pr | --auto-merge]",
     1,
     2,
-    "file include provider reviewer independent-review review-model",
+    "file include provider reviewer independent-review review-model auto-pr auto-merge",
   ],
   sync: [
-    "[--issue NUMBER | --label NAME] [--limit N] [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID]",
+    "[--issue NUMBER | --label NAME] [--limit N] [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID] [--auto-pr | --auto-merge]",
     0,
     0,
-    "issue label limit include provider reviewer independent-review review-model",
+    "issue label limit include provider reviewer independent-review review-model auto-pr auto-merge",
   ],
   ci: [
     "ID (--run NUMBER | --log FILE) [--from JOB] [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID]",
@@ -79,6 +80,20 @@ function describe(project: Project, j: Job) {
     out = (s: string) => console.log(clean(s));
   out("\n" + j.id + "  [" + j.stage + "]  round " + j.round + "  " + j.branch);
   out("Worktree   " + j.worktree + "\nArtifacts  " + folder);
+  if (j.delivery) {
+    out(
+      "GitHub     " +
+        j.origin +
+        " → " +
+        j.baseBranch +
+        " · " +
+        (j.delivery.mode === "merge" ? "automatic squash merge" : "automatic draft PR") +
+        " · " +
+        j.delivery.status,
+    );
+    if (j.delivery.reason) out(j.delivery.reason);
+    if (j.pr) out("PR         " + j.pr);
+  }
   if (j.config.independentReview)
     out(
       "Independent review required" +
@@ -126,13 +141,23 @@ function describe(project: Project, j: Job) {
         "\nDiff       " +
         join(folder, "changes.patch"),
     );
-  if (j.stage === "approve-commit")
-    out("Approving creates a local Git commit. Publishing is a separate action.");
-  if (j.stage === "committed") out("Commit     " + j.commit!.slice(0, 12) + " (local only)");
+  if (j.stage === "approve-commit") {
+    if (!j.delivery) out("Approving creates a local Git commit. Publishing is a separate action.");
+    else
+      out(
+        "Inspect pull-request.md first. Approving will commit, push and open a draft PR" +
+          (j.delivery.mode === "merge" ? ", then attempt a squash merge after checks." : "."),
+      );
+  }
+  if (j.stage === "committed")
+    out("Commit     " + j.commit!.slice(0, 12) + (j.delivery ? "" : " (local only)"));
   out("Next       " + hint(j));
 }
 const failed = (job: Job) =>
-  !!job.issueState || !!paused(job) || ["blocked", "declined"].includes(job.stage);
+  !!job.issueState ||
+  !!paused(job) ||
+  job.delivery?.status === "needs-human" ||
+  ["blocked", "declined"].includes(job.stage);
 async function runMany(project: Project, names: string[], all: boolean, jobs: number) {
   requireThat(
     all !== Boolean(names.length) && Number.isInteger(jobs) && jobs >= 1 && jobs <= 8,
@@ -152,7 +177,8 @@ async function runMany(project: Project, names: string[], all: boolean, jobs: nu
       const id = queue.shift()!;
       try {
         if (jobs === 1) {
-          const job = await operate(project, id);
+          const current = await operate(project, id);
+          const job = all ? current : await deliver(project, current);
           describe(project, job);
           if (failed(job)) status = 1;
         } else {
@@ -194,6 +220,8 @@ async function main() {
       reviewer: str,
       "independent-review": flag,
       "review-model": str,
+      "auto-pr": flag,
+      "auto-merge": flag,
       include: { ...str, multiple: true },
       file: str,
       issue: str,
@@ -235,6 +263,7 @@ async function main() {
   requireThat(v.provider === undefined || member(providers, v.provider), "Invalid provider.");
   requireThat(v.reviewer === undefined || member(providers, v.reviewer), "Invalid reviewer.");
   requireThat(v.role === undefined || member(roles, v.role), "Invalid role.");
+  requireThat(!v["auto-pr"] || !v["auto-merge"], "Choose --auto-pr or --auto-merge.");
   if (cmd === "demo") {
     const { project, job } = await demo(v.dir);
     describe(project, job);
@@ -256,6 +285,7 @@ async function main() {
   const p = new Project(v.project ?? process.cwd()),
     [id, value] = args;
   const options = {
+    delivery: v["auto-merge"] ? ("merge" as const) : v["auto-pr"] ? ("draft" as const) : undefined,
     provider: v.provider,
     reviewer: v.reviewer,
     include: v.include,
@@ -331,7 +361,9 @@ async function main() {
                 ? "issue-" + j.issueState
                 : j.waiting
                   ? "reply-" + j.waiting
-                  : j.stage
+                  : j.stage === "published" && j.delivery
+                    ? j.delivery.status
+                    : j.stage
             ).padEnd(20),
             clean(j.request.split("\n")[0].slice(0, 72)),
           );
@@ -345,6 +377,7 @@ async function main() {
       return 0;
     case "approve":
       job = await operate(p, id, { step: value });
+      if (value === "commit") job = await deliver(p, job);
       break;
     case "respond":
       job = await operate(p, id, { response: read(value) });

@@ -33,6 +33,10 @@ const argv = (value: unknown) =>
   value.every((s) => typeof s === "string" && s.trim() && !s.includes("\0"));
 function validateConfig(cfg: unknown): asserts cfg is Config {
   requireThat(isObject(cfg), "Expected a Fourline configuration object.");
+  requireThat(
+    !["delivery", "autoPr", "autoPR", "autoMerge"].some((key) => Object.hasOwn(cfg, key)),
+    "Set --auto-pr or --auto-merge explicitly on new or sync. Project files cannot enable publishing.",
+  );
   // A v1 runner silently ignores unknown fields. Prevent a downgrade from
   // turning isolated checks into host commands or dropping a spending limit.
   const enhanced = cfg.execution !== undefined || cfg.usage !== undefined;
@@ -310,6 +314,16 @@ export class Project {
       "Invalid saved job.",
     );
     validate(job.config, job.history);
+    if (job.delivery !== undefined) {
+      requireThat(
+        job.delivery &&
+          job.origin &&
+          job.baseBranch &&
+          (job.delivery.mode === "merge" || job.delivery.mode === "draft") &&
+          ["pending", "draft", "checking", "needs-human", "merged"].includes(job.delivery.status),
+        "Invalid saved delivery policy. Inspect the job before continuing.",
+      );
+    }
     requireThat(
       job.version === 2 || (job.config.version === 1 && !job.ci),
       "This job requires version 2.",

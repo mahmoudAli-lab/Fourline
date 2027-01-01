@@ -10,7 +10,11 @@ import {
 } from "./model.js";
 
 export const writers = ["backend", "frontend", "tests", "repair"] as const;
-const route = (cfg: Config, role: Role) => cfg.roleProviders[role] ?? cfg.provider;
+// Preserve existing specialist routes, including strict cross-family configurations.
+const route = (cfg: Config, role: Role) =>
+  cfg.roleProviders[role] ??
+  (role === "ui" || role === "ux" ? cfg.roleProviders.accessibility : undefined) ??
+  cfg.provider;
 export const providerFor = (job: Job, role: Role) => route(job.config, role);
 const isApi = (p?: string) => p === "openai" || p === "anthropic";
 function family(p?: string) {

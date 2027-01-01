@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
   accessSync,
@@ -25,7 +25,8 @@ export const clean = (s: string) =>
   s.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, "");
 export const message = (err: unknown) => clean(err instanceof Error ? err.message : String(err));
 export const stat = (p: string) => lstatSync(p, { throwIfNoEntry: false });
-export const duration = (start: number) => +(Math.max(performance.now() - start, 0) / 1000).toFixed(2);
+export const duration = (start: number) =>
+  +(Math.max(performance.now() - start, 0) / 1000).toFixed(2);
 export function atomic(path: string, value: string, mode = 0o600) {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const temp = join(dirname(path), ".tmp-" + randomUUID());
@@ -111,6 +112,38 @@ function commandLine(args: string[], cwd: string) {
   throw new Error(
     "For Windows command shims configure the executable and script path explicitly: " + name,
   );
+}
+// Keep stdin private and the event loop free while other reviewers run.
+export function executeProvider(args: string[], cwd: string, input: string, timeout: number) {
+  const [name, ...tail] = commandLine(args, cwd);
+  return new Promise<string>((resolve, reject) => {
+    const child = execFile(
+      name,
+      tail,
+      {
+        cwd,
+        encoding: "utf8",
+        shell: false,
+        windowsHide: true,
+        maxBuffer: 32 * 1024 * 1024,
+        timeout: timeout * 1000,
+        killSignal: "SIGKILL",
+      },
+      (error, stdout, stderr) => {
+        if (!error) return resolve(stdout);
+        const reason = error.killed
+          ? "timed out or stopped after the configured limit"
+          : "failed (" + (error.code ?? error.signal) + "). " + clean(stderr.trim().slice(-1400));
+        reject(new Error(args[0] + " " + reason));
+      },
+    );
+    // A provider can exit without reading stdin. Let its exit status decide the result.
+    child.stdin
+      ?.on("error", (e: NodeJS.ErrnoException) => {
+        if (e.code !== "EPIPE") reject(e);
+      })
+      .end(input);
+  });
 }
 export function execute(
   args: string[],

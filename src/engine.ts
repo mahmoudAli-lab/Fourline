@@ -26,7 +26,7 @@ import {
   writers,
 } from "./review.js";
 import { addTree, apply, changed, matches, patch, safePath, source, verify } from "./workspace.js";
-import { assertCurrent } from "./issues.js";
+import { assertCurrent, origin } from "./issues.js";
 import { report, runChecks } from "./checks.js";
 
 export function event(job: Job, action: string, details: Partial<LogEvent> = {}) {
@@ -77,7 +77,8 @@ export async function create(
       issue: opts.issue,
       issueDigest: opts.issueDigest,
       revises: opts.revises,
-      origin: opts.origin,
+      origin: opts.origin ?? (opts.delivery ? origin(project.root) : undefined),
+      delivery: opts.delivery ? { mode: opts.delivery, status: "pending" } : undefined,
       outputs: {},
       history: [],
       feedback: [],
@@ -85,6 +86,7 @@ export async function create(
       checkSummary: [],
       reviewers: [],
     };
+    if (job.delivery) requireThat(job.baseBranch, "Automatic delivery needs a named base branch.");
     const root = addTree(project, job);
     try {
       let size = 0;
@@ -141,88 +143,140 @@ function advance(project: Project, job: Job, role: Role, data: Output, edits?: u
       job.findings.push(data.summary);
     } else if (role === "repair" && job.ci && job.round === 1) job.stage = "tests";
     else ready(project, job);
-  } else if (member(reviewers, role)) {
-    if (data.verdict === "changes") job.findings.push(role + ": " + data.summary);
-    const next = job.reviewers.indexOf(role) + 1;
-    requireThat(next > 0, "Invalid review queue.");
-    if (next < job.reviewers.length) job.stage = job.reviewers[next];
-    else if (job.findings.length) failRound(job);
-    else job.stage = "approve-commit";
   }
 }
-async function runRole(
+
+// A verdict belongs to a single candidate. A retry can reuse a successful peer
+// from that candidate, never a result from a previous round or a different tree.
+function outstanding(job: Job) {
+  return job.reviewers.filter((role) => {
+    const e = job.history.findLast((entry) => entry.action === role);
+    return !job.outputs[role]?.verdict || e?.round !== job.round || e.tree !== job.tree;
+  });
+}
+function finishPanel(job: Job) {
+  const [next] = outstanding(job);
+  if (next) {
+    job.stage = next;
+    return;
+  }
+  for (const role of job.reviewers) {
+    const doc = job.outputs[role]!;
+    if (doc.verdict === "changes") job.findings.push(role + ": " + doc.summary);
+  }
+  if (job.findings.length) failRound(job);
+  else job.stage = "approve-commit";
+}
+
+async function runRoles(
   project: Project,
   job: Job,
-  role: Role,
+  current: Role,
   response?: string,
   fixture?: Invoke,
 ) {
   const folder = project.files(job.id),
     file = join(folder, "prompt.md"),
-    message = prompt(job, role);
-  let provider: string = providerFor(job, role),
-    raw: string,
-    usage: Partial<LogEvent> = {};
+    reviewing = member(reviewers, current);
+  let batch: Role[] = [current];
+  if (reviewing && response === undefined) {
+    const automatic = outstanding(job).filter((r) => fixture || providerFor(job, r) !== "manual");
+    // A hard spending limit must be checked between individual calls. A price
+    // table alone imposes no limit. Manual replies keep their single prompt.
+    const { maxTokens, maxUsd } = job.config.usage ?? {};
+    if (automatic.length) batch = maxTokens || maxUsd ? automatic.slice(0, 1) : automatic;
+  }
+
+  // Prepare all prompts before dispatch. No reviewer sees a peer's verdict.
+  const calls = batch.map((role) => {
+    const provider = providerFor(job, role);
+    const input = prompt(job, role);
+    if (!fixture && provider !== "manual") {
+      const model =
+        provider === "openai" || provider === "anthropic"
+          ? apiSettings(provider, reviewing ? job.config.reviewModel : undefined).model
+          : undefined;
+      checkBudget(job, provider, model);
+    }
+    const attempt: LogEvent = {
+      action: "provider-attempt",
+      target: role,
+      at: now(),
+      round: job.round,
+      provider: fixture ? "demo" : provider,
+    };
+    return { role, provider, input, attempt };
+  });
+  const first = calls[0];
   if (response !== undefined) {
     requireThat(
-      job.waiting === role && stat(file)?.isFile(),
+      job.waiting === current && first.provider === "manual" && stat(file)?.isFile(),
       "There is no pending manual prompt for this role.",
     );
-    requireThat(read(file) === message, "The prompt changed. Run the job again to refresh it.");
-    raw = response;
-    provider = "manual";
+    requireThat(read(file) === first.input, "The prompt changed. Run the job again to refresh it.");
   } else {
-    atomic(file, message);
-    if (provider === "manual" && !fixture) {
-      job.waiting = role;
+    atomic(file, first.input);
+    if (!fixture && first.provider === "manual") {
+      job.waiting = current;
       project.save(job);
       return false;
     }
-    // Persist an in-flight call before a potentially billable operation.
-    // If response validation fails, the attempt still counts on the next run.
-    if (!fixture) {
-      const model =
-        provider === "openai" || provider === "anthropic"
-          ? apiSettings(provider, member(reviewers, role) ? job.config.reviewModel : undefined)
-              .model
-          : undefined;
-      checkBudget(job, provider, model);
-      event(job, "provider-attempt", { provider, target: role, round: job.round });
-      project.save(job);
-    }
-    const start = performance.now();
-    const result = await (fixture ?? invoke)(job, role, message);
-    raw = result.raw;
-    usage = { ...result.usage, seconds: duration(start) };
-    if (fixture) provider = "demo";
-    else {
-      Object.assign(job.history.at(-1)!, usage);
-      project.save(job);
-      if (result.error) throw new Error(result.error);
-      // The completed role replaces this entry in the next atomic save.
-      job.history.pop();
-    }
   }
-  verify(job);
-  checkIdentity(job, role, provider, usage.model);
-  const { edits, ...doc } = parse(role, raw);
-  const round = job.round;
-  advance(project, job, role, doc, edits);
-  delete job.waiting;
-  job.outputs[role] = doc;
-  event(job, role, {
-    ...usage,
-    provider,
-    tree: job.tree,
-    round,
-    passed: doc.verdict === undefined ? undefined : doc.verdict === "pass",
-  });
-  atomic(
-    join(folder, String(job.history.length).padStart(3, "0") + "-" + role + ".md"),
-    doc.summary + "\n",
+
+  const offset = job.history.length;
+  for (const { role, input, attempt } of calls) {
+    if (reviewing) atomic(join(folder, "prompt-" + role + ".md"), input);
+    job.history.push(attempt);
+  }
+  // Write an attempt before dispatching every potentially billable operation.
+  if (!fixture && response === undefined) project.save(job);
+  const results = await Promise.allSettled(
+    calls.map(async ({ role, input, attempt }) => {
+      if (response !== undefined) return response;
+      const start = performance.now();
+      const result = await (fixture ?? invoke)(job, role, input);
+      Object.assign(attempt, result.usage, { seconds: duration(start) });
+      if (result.error) throw new Error(result.error);
+      return result.raw;
+    }),
   );
+  if (!fixture && response === undefined) project.save(job);
+  verify(job);
+
+  // The job lock has one writer. Apply replies in routing order even when their
+  // processes finish in another order. Retain the cost of invalid responses.
+  const errors: string[] = [];
+  for (const [index, result] of results.entries()) {
+    const { role, attempt } = calls[index];
+    let reply: ReturnType<typeof parse>;
+    try {
+      if (result.status === "rejected") throw result.reason;
+      checkIdentity(job, role, attempt.provider!, attempt.model);
+      reply = parse(role, result.value);
+    } catch (error) {
+      if (!reviewing || response !== undefined) throw error;
+      errors.push(role + ": " + message(error));
+      continue;
+    }
+    const { edits, ...doc } = reply;
+    if (!reviewing) advance(project, job, role, doc, edits);
+    // A storage error must stop the job before the commit gate can be saved.
+    atomic(
+      join(folder, String(offset + index + 1).padStart(3, "0") + "-" + role + ".md"),
+      doc.summary + "\n",
+    );
+    job.outputs[role] = doc;
+    delete job.waiting;
+    attempt.action = role;
+    attempt.at = now();
+    attempt.tree = job.tree;
+    delete attempt.target;
+    if (doc.verdict !== undefined) attempt.passed = doc.verdict === "pass";
+  }
+  if (reviewing) finishPanel(job);
   if (job.stage === "approve-commit") atomic(join(folder, "pull-request.md"), report(job));
   project.save(job);
+  if (errors.length) throw new Error(errors.join("\n"));
   return true;
 }
 function gate(project: Project, job: Job) {
@@ -251,14 +305,17 @@ function gate(project: Project, job: Job) {
   else {
     const intake = job.outputs.intake!,
       touched = job.touched ?? [];
+    for (const role of reviewers) delete job.outputs[role];
     job.reviewers = ["review"];
     if (intake.risk !== "low" || touched.some((n) => matches(n, job.config.securityGlobs)))
       job.reviewers.push("security");
     if (
       intake.area !== "backend" ||
-      touched.some((n) => /\.(tsx|jsx|vue|html|svelte|razor)$/i.test(n))
+      touched.some((n) =>
+        /\.(tsx|jsx|vue|html?|svelte|razor|cshtml|css|scss|less|astro|xaml)$/i.test(n),
+      )
     )
-      job.reviewers.push("accessibility");
+      job.reviewers.push("accessibility", "ui", "ux");
     job.stage = "review";
     job.verifiedTree = job.tree;
   }
@@ -291,6 +348,8 @@ function approve(project: Project, job: Job, step: string) {
       "Current changes require checks and passing reviews.",
     );
     checkReviewEvidence(job);
+    if (job.delivery)
+      requireThat(origin(root) === job.origin, "The origin changed since delivery was requested.");
     git(root, "commit", "-m", "Implement reviewed task " + job.id);
     job.commit = git(root, "rev-parse", "HEAD");
     job.stage = "committed";
@@ -353,7 +412,7 @@ export function operate(
     while (job.stage === "checks" || member(roles, job.stage)) {
       verify(job);
       if (job.stage === "checks") gate(project, job);
-      else if (!(await runRole(project, job, job.stage, response, opts.fixture))) break;
+      else if (!(await runRoles(project, job, job.stage, response, opts.fixture))) break;
       response = undefined;
     }
     return job;
