@@ -4,7 +4,7 @@
 
 Start with a bug report or feature request. You approve the story and plan, review the patch before checks run and decide whether to commit. If a repair changes the patch, you review it again.
 
-![Fourline AI software factory in 30 seconds. Follow a feature request through planning, code, a failed test, repair, review and a local commit. The dashboard shows both test runs.](https://raw.githubusercontent.com/mahmoudAli-lab/Fourline/v0.5.0/assets/fourline-demo.gif)
+![Fourline AI software factory in 30 seconds. Follow a feature request through planning, code, a failed test, repair, review and a local commit. The dashboard shows both test runs.](https://raw.githubusercontent.com/mahmoudAli-lab/Fourline/v0.6.0/assets/fourline-demo.gif)
 
 ## Try it in a temporary repository
 
@@ -21,8 +21,7 @@ Watch Fourline add a token budget check to a sample AI agent. The first patch bl
 In the folder printed next to **Demo repo**, run these commands to start a new job on the original code.
 
 ```sh
-npx fourline new budget-chat "Add a token budget check to canRun. With 1,000 tokens left, allow 999 and 1,000 but block 1,001. Add tests." --provider manual --include agent.mjs --include agent.test.mjs
-npx fourline run budget-chat
+npx fourline factory "Add a token budget check to canRun. With 1,000 tokens left, allow 999 and 1,000 but block 1,001. Add tests." --id budget-chat --provider manual --include agent.mjs --include agent.test.mjs
 ```
 
 Review the generated `prompt.md` before sharing it with ChatGPT. Save just the answer to `reply.txt`, then run `npx fourline respond budget-chat reply.txt`. Repeat at each new prompt and review each decision.
@@ -34,10 +33,19 @@ Run in a trusted Git project with a commit. Review any existing project configur
 ```sh
 npx fourline init --profile node --provider manual
 npx fourline doctor
-npx fourline new dates "Reject end dates earlier than start dates. Allow equal dates. Add tests."
-npx fourline run dates
+npx fourline factory "Reject end dates earlier than start dates. Allow equal dates. Add tests." --id dates --mode supervised
 ```
 
-In manual mode, share only the requested, reviewed context with your assistant. Save its response and follow the printed instructions. Use `npx fourline show dates` to resume. Checks execute project code with your account's permissions. Worktrees separate files. The local records are editable and do not authenticate the approver.
+In manual mode, share only the requested, reviewed context with your assistant. Save its response and follow the printed instructions. Use `npx fourline show dates` to inspect the job or `npx fourline factory --resume dates` to continue. Checks execute project code with your account's permissions. Worktrees separate files. The local records are editable and do not authenticate the approver.
 
-[Setup](https://github.com/mahmoudAli-lab/Fourline/blob/v0.5.0/docs/quickstart.md) · [Claude Code, Codex and other providers](https://github.com/mahmoudAli-lab/Fourline/blob/v0.5.0/docs/providers.md) · [12 skills](https://github.com/mahmoudAli-lab/Fourline/blob/v0.5.0/docs/skills.md) · [Help](https://github.com/mahmoudAli-lab/Fourline/discussions) · [MIT](https://github.com/mahmoudAli-lab/Fourline/blob/v0.5.0/LICENSE)
+## Start from a GitHub issue
+
+With GitHub CLI access to a trusted, initialized repository, replace 42 with an open issue number.
+
+```sh
+npx fourline factory --issue 42 --mode supervised --auto-pr
+```
+
+Approve the story, plan, checks and commit individually. Each changed patch needs a fresh checks decision. Automated reviewers can work in parallel, including separate UI, UX and accessibility reviews for interface changes. With `--auto-pr`, commit approval pushes the branch and opens a draft. Omit the flag to keep the commit local. Review the [delivery rules](https://github.com/mahmoudAli-lab/Fourline/blob/v0.6.0/docs/operations.md#automatic-github-delivery) before enabling automatic merging.
+
+[Setup](https://github.com/mahmoudAli-lab/Fourline/blob/v0.6.0/docs/quickstart.md) · [Claude Code, Codex and other providers](https://github.com/mahmoudAli-lab/Fourline/blob/v0.6.0/docs/providers.md) · [12 skills](https://github.com/mahmoudAli-lab/Fourline/blob/v0.6.0/docs/skills.md) · [Help](https://github.com/mahmoudAli-lab/Fourline/discussions) · [MIT](https://github.com/mahmoudAli-lab/Fourline/blob/v0.6.0/LICENSE)

@@ -22,7 +22,7 @@ Open the **Dashboard** link to compare the failed test with the passing repair. 
 
 ### Start a supervised job with one command
 
-**v0.6.0 preview** · [Build from source](#install-the-optional-runner) to try `factory`. The published v0.5.0 CLI still uses `new` or `sync` followed by `run`.
+**New in v0.6.0** · [Install the CLI](#install-the-optional-runner) or use `npx fourline@0.6.0` in place of `fourline`. Existing `new`, `sync` and `run` commands still work.
 
 In a trusted project, run `fourline init` once, inspect the provider and checks in `.fourline/config.json`, then run `fourline doctor`. Choose a task or an open issue in the project's GitHub repository.
 
@@ -53,8 +53,7 @@ Review the two cases before planning starts. In guided mode, the assistant follo
 Open a terminal in the folder printed next to **Demo repo**. The demo left the original branch unchanged. Try the same feature with ChatGPT and compare the results.
 
 ```sh
-npx fourline new budget-chat "Add a token budget check to canRun. With 1,000 tokens left, allow 999 and 1,000 but block 1,001. Add tests." --provider manual --include agent.mjs --include agent.test.mjs
-npx fourline run budget-chat
+npx fourline factory "Add a token budget check to canRun. With 1,000 tokens left, allow 999 and 1,000 but block 1,001. Add tests." --id budget-chat --provider manual --include agent.mjs --include agent.test.mjs
 ```
 
 Open the `prompt.md` file at the path Fourline prints. Review it before pasting its contents into ChatGPT. Save only the response as `reply.txt` in the demo repository.
@@ -67,7 +66,7 @@ Follow the [manual workflow](docs/providers.md#manual-chatgpt-claude-or-another-
 
 ### Repair a failed CI run
 
-Use the [v0.5.0 CLI](#install-the-optional-runner) or newer. In an initialized project, check out the failed revision and save a redacted log as `../failed-step.txt`. Replace `src/orders.ts` with a tracked file relevant to the failure.
+Use the [CLI](#install-the-optional-runner). In an initialized project, check out the failed revision and save a redacted log as `../failed-step.txt`. Replace `src/orders.ts` with a tracked file relevant to the failure.
 
 ```sh
 fourline ci fix-orders --log ../failed-step.txt --include src/orders.ts --provider manual
@@ -175,20 +174,20 @@ Open **Dashboard** and choose **Activity** to follow the decisions. Under **Over
 Use Node.js 22.14 or newer and Git 2.31 or newer. The CLI has no runtime npm dependencies. Install the published version to use `fourline` across projects.
 
 ```sh
-npm install --global --ignore-scripts fourline@0.5.0
+npm install --global --ignore-scripts fourline@0.6.0
 fourline --version
 fourline demo
 fourline board --sample --open
 ```
 
-If public npm is unavailable, install the same CLI from the [GitHub release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.5.0). This download needs no GitHub login.
+If public npm is unavailable, install the same CLI from the [GitHub release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.6.0). This download needs no GitHub login.
 
 **On Windows**, [verify the GitHub archive in PowerShell](docs/quickstart.md#verify-the-cli-download-in-powershell) against `SHA256SUMS.txt` from the same release. Stop if the filename is missing or the digest differs. Install the verified local file as shown in the guide.
 
 For a direct install from GitHub, use the release URL.
 
 ```sh
-npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.5.0/mahmoudali-lab-fourline-0.5.0.tgz
+npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.6.0/mahmoudali-lab-fourline-0.6.0.tgz
 ```
 
 **GitHub Packages** is an alternative for teams using its npm registry. GitHub requires authentication even for public npm packages. Use a classic personal access token with `read:packages` at the password prompt. Keep tokens out of commands and repository files.
@@ -203,7 +202,7 @@ npm install --global --ignore-scripts @mahmoudali-lab/fourline@latest
 ```sh
 npm ci
 npm pack
-npm install --global ./mahmoudali-lab-fourline-0.5.0.tgz --ignore-scripts
+npm install --global ./mahmoudali-lab-fourline-0.6.0.tgz --ignore-scripts
 fourline --version
 ```
 
@@ -215,8 +214,7 @@ In the existing application repository, choose your provider and verify the chec
 cd /path/to/application
 fourline init --profile dotnet --provider codex --skills
 fourline doctor
-fourline new dates "Reject invalid date ranges and add boundary tests"
-fourline run dates
+fourline factory "Reject invalid date ranges and add boundary tests" --id dates
 ```
 
 Review `.fourline/config.json` and `.fourline/context.md` before the first job. A job starts from committed `HEAD`. Your uncommitted application changes stay in your original checkout. For a normal ChatGPT conversation choose `manual`, select the relevant files with `--include`, and use [the manual workflow](docs/providers.md#manual-chatgpt-claude-or-another-assistant).
@@ -255,22 +253,18 @@ Approving advances the job to its next stop. A repair needs a fresh review of it
 
 ## Parallel review and GitHub delivery
 
-**Unreleased CLI features.** Build this branch from source to try them. The published v0.5.0 package keeps its existing behavior.
-
 After checks pass, the runner requests code review plus the specialists the change needs. UI changes get separate visual design, user experience and accessibility reviews. Automated reviewers run in parallel on the same diff unless a spending limit requires one call at a time. Manual reviewers respond individually. Every requested reviewer must pass.
 
 Choose delivery when creating a job in a trusted GitHub checkout. These examples assume an initialized project and authenticated provider.
 
 ```sh
-fourline new filters "Keep search filters when returning from a result" --auto-pr
-fourline run filters
+fourline factory "Keep search filters when returning from a result" --id search-draft --auto-pr
 ```
 
-To allow a squash merge as well, use the following on an eligible issue.
+To allow a squash merge as well, replace 43 with an eligible issue that has no existing job.
 
 ```sh
-fourline sync --issue 42 --auto-merge
-fourline run gh-42
+fourline factory --issue 43 --mode supervised --auto-merge
 ```
 
 Keep the four approvals. With either option, **approving the commit publishes the branch and draft PR**. With `--auto-merge`, Fourline also checks GitHub, repeats local checks and attempts to merge the reviewed commit. High-risk changes, sensitive paths, stale revisions and failed checks stop for a human. Read the [delivery rules and recovery steps](docs/operations.md#automatic-github-delivery) before enabling this.
@@ -309,7 +303,7 @@ Fourline checks that the reviewer comes from another model family. For two model
 
 ### Check isolation, usage and CI repairs
 
-See [setup, examples and limits](docs/runner-controls.md) for the v0.5.0 runner.
+See [setup, examples and limits](docs/runner-controls.md) for the runner.
 
 | Task | How to start |
 | --- | --- |

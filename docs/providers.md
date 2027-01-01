@@ -78,7 +78,7 @@ fourline new threshold "Add a token budget check to canRun. Allow requests up to
 fourline run threshold
 ```
 
-The OpenAI adapter requests `store: false`. Check each service’s data-use and retention policies before sending anything. The CLI records supplied token counts or reported cost when available. Fourline v0.5.0 supports [optional price estimates and per-job limits](runner-controls.md#track-usage-and-set-limits). HTTP failures require manual recovery.
+The OpenAI adapter requests `store: false`. Check each service’s data-use and retention policies before sending anything. The CLI records supplied token counts or reported cost when available. Fourline supports [optional price estimates and per-job limits](runner-controls.md#track-usage-and-set-limits). HTTP failures require manual recovery.
 
 ## Mix and change providers
 
@@ -120,7 +120,7 @@ Up to five automated reviews can run concurrently per job. Account for this when
 
 ## Require an independent reviewer
 
-Fourline v0.5.0 supports `--independent-review` on `new` and `sync`. Set it before starting a job. A reviewer selected with `--reviewer` alone controls routing. Add the flag to enforce separation.
+Fourline supports `--independent-review` on `factory`, `new` and `sync`. Set it before starting a job. A reviewer selected with `--reviewer` alone controls routing. Add the flag to enforce separation.
 
 ```sh
 fourline new dates "Reject invalid date ranges and add tests" --provider claude --reviewer codex --independent-review

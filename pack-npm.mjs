@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const version = "0.5.0";
-const digest = "45f434a83b905997a93594a4e96193f4dcc32aa6ec49b9e91c13f8d3e6cc8444";
+const version = "0.6.0";
+const digest = "2e5418f87e298edffe3fb59e59d0402c567d18c787649814eb0c4d8fc348ac46";
 const repo = "https://github.com/mahmoudAli-lab/Fourline";
 const archiveName = `mahmoudali-lab-fourline-${version}.tgz`;
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
