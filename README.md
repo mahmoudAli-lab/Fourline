@@ -59,26 +59,26 @@ Check that the story allows an exact fit before moving on to the plan.
 The [Fourline CLI on npm](https://www.npmjs.com/package/fourline) runs each job in a separate Git worktree and records what you approved. It adds no runtime dependency to your application.
 
 ```sh
-npm install --global --ignore-scripts fourline@0.6.0
+npm install --global --ignore-scripts fourline@0.7.0
 fourline --version
 ```
 
-To skip the global install, substitute `npx fourline@0.6.0` for `fourline` in the examples below.
+To skip the global install, substitute `npx fourline@0.7.0` for `fourline` in the examples below.
 
 <details>
 <summary>Install from GitHub Releases, GitHub Packages or source</summary>
 
-The [GitHub release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.6.0) works without a GitHub login. On Windows, you can [verify the download in PowerShell](docs/quickstart.md#verify-the-cli-download-in-powershell) before installing.
+The [GitHub release](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.7.0) works without a GitHub login. On Windows, you can [verify the download in PowerShell](docs/quickstart.md#verify-the-cli-download-in-powershell) before installing.
 
 ```sh
-npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.6.0/mahmoudali-lab-fourline-0.6.0.tgz
+npm install --global --ignore-scripts https://github.com/mahmoudAli-lab/Fourline/releases/download/v0.7.0/mahmoudali-lab-fourline-0.7.0.tgz
 ```
 
 For **GitHub Packages**, enter a classic personal access token with `read:packages` at the password prompt. Keep tokens out of commands and repository files.
 
 ```sh
 npm login --scope=@mahmoudali-lab --auth-type=legacy --registry=https://npm.pkg.github.com
-npm install --global --ignore-scripts @mahmoudali-lab/fourline@0.6.0
+npm install --global --ignore-scripts @mahmoudali-lab/fourline@0.7.0
 ```
 
 To build from source or install offline, follow the [setup guide](docs/quickstart.md).
@@ -132,11 +132,15 @@ fourline factory --issue 42 --include src/booking.ts --auto-pr
 
 ## Explore the dashboard
 
-Run `fourline board --open` in your project to see pending decisions, changed files and check history. The dashboard is a read-only HTML snapshot. Rerun the command to refresh it and approve changes in the terminal. To explore six sample jobs without a project, use `fourline board --sample --open`.
+Run `fourline board --live --open` to follow progress, review patches and approve supervised jobs. Keep the local link private and stop the server with Ctrl+C. For a read-only HTML snapshot, use `fourline board --open`. Explore six sample jobs with `fourline board --sample --open`.
 
-## Try the v0.7.0 preview from source
+## Choose how much to automate
 
-The npm release above still uses the supervised workflow. To try the preview, run `npm ci` in this checkout and use `node /path/to/Fourline/dist/cli.js` in place of `fourline` in these guides.
+Supervised mode is the default. Try a read-only plan from any Git project with a commit, even before running `fourline init`.
+
+```sh
+fourline factory "Keep filters when returning to search results" --mode plan-only
+```
 
 | Goal | Start here |
 | --- | --- |

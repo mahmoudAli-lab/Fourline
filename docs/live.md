@@ -1,6 +1,6 @@
 # Review jobs in a live dashboard
 
-Open a terminal in a trusted, initialized Git project. With a Fourline build that includes live controls, run
+Open a terminal in a trusted, initialized Git project. With Fourline v0.7.0 or later, run
 
 ```sh
 fourline board --live --open

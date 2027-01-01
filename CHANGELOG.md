@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## [0.7.0](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.7.0)
 
 - Preview a task, file or issue with [plan-only mode](docs/planning.md). The default outline works offline for local tasks.
 - Pre-authorize one low-risk issue for [autonomous execution](docs/autonomy.md) with scoped edits, Docker checks, spending limits and optional draft delivery. Restart uncommitted issues under supervision when needed.
 - Follow updates, approve supervised jobs, give feedback and resume from a [local live dashboard](docs/live.md).
 - Add [browser checks and screenshot reviews](docs/visual.md) for UI, UX and accessibility with explicit consent for automated image sharing.
+
+Existing jobs retain their settings. Stop older workers before upgrading and use v0.7.0 or later on every machine that handles autonomous jobs or browser evidence.
 
 ## [0.6.0](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.6.0)
 

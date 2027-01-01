@@ -1,6 +1,6 @@
 {
   "name": "@mahmoudali-lab/fourline",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "An AI software factory for Claude Code, Codex and ChatGPT. Plan, build, test, repair and review code with 12 skills and an optional TypeScript CLI.",
   "repository": "github:mahmoudAli-lab/Fourline",
   "license": "MIT",

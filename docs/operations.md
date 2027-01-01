@@ -44,7 +44,7 @@ See [runner controls](runner-controls.md) for the version 2 settings, spending l
 
 ## Choose how the factory runs
 
-Supervised mode remains the default. The other modes and live controls are a source preview for v0.7.0. Build with `npm ci` in the Fourline checkout and use `node /path/to/Fourline/dist/cli.js` in place of `fourline` when trying them.
+Supervised mode remains the default. Plan-only and autonomous modes and live controls require Fourline v0.7.0 or later.
 
 | Mode | Who decides | Result |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Supervised mode remains the default. The other modes and live controls are a sou
 
 ## Supervised factory
 
-[Install the v0.6.0 CLI](../README.md#install-the-optional-runner) or use `npx fourline@0.6.0` in place of `fourline`. Use a trusted Git checkout with a first commit. Run `fourline init` once, review the project configuration and run `fourline doctor`. An automatic provider can make billable calls as soon as the job starts. With `manual`, Fourline writes a prompt and waits for [your reply](providers.md#manual-chatgpt-claude-or-another-assistant).
+[Install the v0.7.0 CLI](../README.md#install-the-optional-runner) or use `npx fourline@0.7.0` in place of `fourline`. Use a trusted Git checkout with a first commit. Run `fourline init` once, review the project configuration and run `fourline doctor`. An automatic provider can make billable calls as soon as the job starts. With `manual`, Fourline writes a prompt and waits for [your reply](providers.md#manual-chatgpt-claude-or-another-assistant).
 
 Choose **one** input. The command starts only the selected job.
 

@@ -2,9 +2,9 @@
 
 **Fourline is an AI software factory for Claude Code, Codex and ChatGPT.** Plan, build, test, repair and review changes with 12 skills and an optional TypeScript CLI.
 
-Start with a bug report or feature request. You approve the story and plan, review the patch before checks run and decide whether to commit. If a repair changes the patch, you review it again.
+Start with a bug report or feature request. In supervised mode, the default, you approve the story and plan, review the patch before checks run and decide whether to commit. If a repair changes the patch, you review it again.
 
-![Fourline AI software factory in 30 seconds. Follow a feature request through planning, code, a failed test, repair, review and a local commit. The dashboard shows both test runs.](https://raw.githubusercontent.com/mahmoudAli-lab/Fourline/v0.6.0/assets/fourline-demo.gif)
+![Fourline AI software factory in 30 seconds. Follow a feature request through planning, code, a failed test, repair, review and a local commit. The dashboard shows both test runs.](https://raw.githubusercontent.com/mahmoudAli-lab/Fourline/v0.7.0/assets/fourline-demo.gif)
 
 ## Try it in a temporary repository
 
@@ -26,6 +26,16 @@ npx fourline factory "Add a token budget check to canRun. With 1,000 tokens left
 
 Review the generated `prompt.md` before sharing it with ChatGPT. Save just the answer to `reply.txt`, then run `npx fourline respond budget-chat reply.txt`. Repeat at each new prompt and review each decision.
 
+## Preview a change or manage live jobs
+
+In a Git repository with a commit, preview a change without creating a branch. The default preview uses no API key.
+
+```sh
+npx fourline factory "Keep filters when returning to search results" --mode plan-only
+```
+
+Run `npx fourline board --live --open` in an initialized project to follow progress, approve supervised jobs or request changes. Keep the link private. See [live controls](https://github.com/mahmoudAli-lab/Fourline/blob/v0.7.0/docs/live.md) and [browser reviews](https://github.com/mahmoudAli-lab/Fourline/blob/v0.7.0/docs/visual.md).
+
 ## Try your own change
 
 Run in a trusted Git project with a commit. Review any existing project configuration first.
@@ -46,6 +56,8 @@ With GitHub CLI access to a trusted, initialized repository, replace 42 with an 
 npx fourline factory --issue 42 --mode supervised --auto-pr
 ```
 
-Approve the story, plan, checks and commit individually. Each changed patch needs a fresh checks decision. Automated reviewers can work in parallel, including separate UI, UX and accessibility reviews for interface changes. With `--auto-pr`, commit approval pushes the branch and opens a draft. Omit the flag to keep the commit local. Review the [delivery rules](https://github.com/mahmoudAli-lab/Fourline/blob/v0.6.0/docs/operations.md#automatic-github-delivery) before enabling automatic merging.
+Approve the story, plan, checks and commit individually. Each changed patch needs a fresh checks decision. Automated reviewers can work in parallel, including separate UI, UX and accessibility reviews for interface changes. With `--auto-pr`, commit approval pushes the branch and opens a draft. Omit the flag to keep the commit local. Review the [delivery rules](https://github.com/mahmoudAli-lab/Fourline/blob/v0.7.0/docs/operations.md#automatic-github-delivery) before enabling automatic merging.
 
-[Setup](https://github.com/mahmoudAli-lab/Fourline/blob/v0.6.0/docs/quickstart.md) · [Claude Code, Codex and other providers](https://github.com/mahmoudAli-lab/Fourline/blob/v0.6.0/docs/providers.md) · [12 skills](https://github.com/mahmoudAli-lab/Fourline/blob/v0.6.0/docs/skills.md) · [Help](https://github.com/mahmoudAli-lab/Fourline/discussions) · [MIT](https://github.com/mahmoudAli-lab/Fourline/blob/v0.6.0/LICENSE)
+For unattended work, [authorize one low-risk issue](https://github.com/mahmoudAli-lab/Fourline/blob/v0.7.0/docs/autonomy.md) with an exact file list, isolated Docker checks and a spending limit. Autonomous delivery stops at a draft PR.
+
+[Setup](https://github.com/mahmoudAli-lab/Fourline/blob/v0.7.0/docs/quickstart.md) · [Claude Code, Codex and other providers](https://github.com/mahmoudAli-lab/Fourline/blob/v0.7.0/docs/providers.md) · [12 skills](https://github.com/mahmoudAli-lab/Fourline/blob/v0.7.0/docs/skills.md) · [Help](https://github.com/mahmoudAli-lab/Fourline/discussions) · [MIT](https://github.com/mahmoudAli-lab/Fourline/blob/v0.7.0/LICENSE)

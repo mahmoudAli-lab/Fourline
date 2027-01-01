@@ -6,6 +6,7 @@ This is a sequence of priorities. Dates depend on validation and maintainer revi
 
 ## Available now
 
+- **[Fourline v0.7.0](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.7.0)** adds [plan-only and autonomous modes](docs/operations.md#choose-how-the-factory-runs), a [live dashboard](docs/live.md) and [browser evidence](docs/visual.md) for UI, UX and accessibility reviews. Supervised mode remains the default.
 - **[Fourline v0.6.0](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.6.0)** adds [`fourline factory`](docs/operations.md#supervised-factory) for a task, file or GitHub issue. Resume one job, get parallel specialist reviews and choose local delivery, a draft PR or a guarded merge. Each path keeps the four approval decisions.
 - **[Fourline v0.5.0](https://github.com/mahmoudAli-lab/Fourline/releases/tag/v0.5.0)** includes the four CLI decisions, per-job Git worktrees, an offline dashboard and twelve portable skills. Run `npx fourline demo` to watch a failing test, repair and verified local commit.
 - **[Review controls](docs/providers.md#require-an-independent-reviewer)** can require a separate reviewer. Imported GitHub issues pause for fresh approval if their requirements change.
