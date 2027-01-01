@@ -20,6 +20,26 @@ Open the **Dashboard** link to compare the failed test with the passing repair. 
 
 ## Use Fourline in a project
 
+### Start a supervised job with one command
+
+**v0.6.0 preview** · [Build from source](#install-the-optional-runner) to try `factory`. The published v0.5.0 CLI still uses `new` or `sync` followed by `run`.
+
+In a trusted project, run `fourline init` once, inspect the provider and checks in `.fourline/config.json`, then run `fourline doctor`. Choose a task or an open issue in the project's GitHub repository.
+
+```sh
+fourline factory "Keep search filters when returning from a result" --id filters
+```
+
+For an issue, sign in with the GitHub CLI first. Replace 42 with your issue number. Add `--auto-pr` only if you want **commit approval to push the branch and open a draft PR**.
+
+```sh
+fourline factory --issue 42 --mode supervised --auto-pr
+```
+
+Fourline works in a separate Git worktree. Follow **Next** to supply a manual reply or review a decision. You approve the story, plan, checks and commit separately. If a repair changes the patch, inspect it again before approving checks. Without a delivery flag, the commit stays local.
+
+Repeat the original command to continue the same job. Use `fourline show filters` to inspect it without starting work, or `fourline factory --resume filters --json` to continue with the saved settings. [See the supervised workflow and JSON fields](docs/operations.md#supervised-factory).
+
 ### Fix a bug with Claude Code or Codex
 
 [Install the Fourline skill](#start-with-one-skill) in your project. Start it with `/fourline` in Claude Code or `$fourline` in Codex and give it a brief like this.
@@ -306,6 +326,7 @@ skills/               Guided workflow and eleven standalone specialists
 .claude-plugin/       Plugin manifest and marketplace catalog
 src/
   cli.ts              Command parser and operator prompts
+  factory.ts          Select and resume a single supervised job
   project.ts          Setup, configuration and saved jobs
   engine.ts           Decisions, retries and resumable workflow
   providers.ts        Shared prompt and response protocol

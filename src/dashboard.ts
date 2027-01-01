@@ -5,13 +5,15 @@ import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { asset, atomic, now, root, stat } from "./core.js";
-import { gates, requireThat, type Job } from "./model.js";
+import { pendingApproval, requireThat, type Job } from "./model.js";
 import type { Project } from "./project.js";
 
 export function hint(job: Job) {
   const { stage, id } = job;
   if (job.replacedBy) return "fourline show " + job.replacedBy;
   if (job.delivery?.status === "needs-human") return job.pr ?? "fourline show " + id;
+  if (job.issueState === "changed") return "fourline refresh " + id;
+  if (job.issueState) return "fourline sync --issue " + job.issue;
   if (
     job.delivery &&
     (stage === "committed" ||
@@ -19,12 +21,10 @@ export function hint(job: Job) {
       (job.delivery.status === "draft" && job.delivery.mode === "merge"))
   )
     return "fourline run " + id;
-  if (job.issueState === "changed") return "fourline refresh " + id;
-  if (job.issueState) return "fourline sync --issue " + job.issue;
   if (paused(job)) return "fourline usage " + id;
   if (job.waiting) return "fourline respond " + id + " reply.txt";
-  if (Object.hasOwn(gates, stage))
-    return "fourline approve " + id + " " + gates[stage as keyof typeof gates];
+  const approval = pendingApproval(job);
+  if (approval) return "fourline approve " + id + " " + approval;
   if (stage === "blocked" && job.commit) return "fourline show " + id;
   if (["needs-info", "declined", "blocked"].includes(stage))
     return "fourline feedback " + id + ' "Your clarification"';
@@ -66,6 +66,7 @@ export function brief(job: Job, details = false) {
   );
   return {
     id,
+    mode: job.mode,
     stage,
     delivery: job.delivery && { mode: job.delivery.mode, status: job.delivery.status },
     pr: job.pr,

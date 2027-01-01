@@ -13,6 +13,7 @@ test("offline demo repairs a real failed check and leaves the original checkout 
   assert.match(output, /FAIL.*1,000 tokens[\s\S]*REPAIR.*< to <=[\s\S]*PASS.*tested tree/);
   assert.ok(output.includes(job.verifiedTree.slice(0, 10)));
   assert.equal(job.stage, "committed");
+  assert.equal(job.history.find((e) => e.action === "approved-commit").approvalSource, "demo");
   const checks = job.history.filter((e) => e.action === "checks");
   assert.deepEqual(
     checks.map((e) => e.passed),

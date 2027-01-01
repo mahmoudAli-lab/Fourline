@@ -31,7 +31,9 @@ childProcess.spawnSync = (file, args, options) => {
   if (cmd === "git") {
     if (args.includes("ls-remote") && data.remoteBase) {
       trace({ cmd: "ls-remote", args });
-      return result(data.remoteBase + "\t" + args.at(-1));
+      const ref = args.at(-1);
+      const sha = ref.startsWith("refs/heads/fourline/") ? data.remoteHead : data.remoteBase;
+      return result(sha ? sha + "\t" + ref : "");
     }
     if (!args.includes("push")) return spawnSync(file, args, options);
     trace({ cmd: "push", args });
@@ -61,7 +63,11 @@ childProcess.spawnSync = (file, args, options) => {
       return result(JSON.stringify(data.issues?.[issueReads++] ?? data.issue));
     }
     if (key === "pr list") return result(JSON.stringify(data.existing ?? []));
-    if (key === "pr create") return result(data.url);
+    if (key === "pr create") {
+      if (data.createError)
+        return { ...result(""), status: 1, stderr: "Lost connection after push" };
+      return result(data.url);
+    }
     if (key === "pr ready") {
       ready = true;
       return result("");

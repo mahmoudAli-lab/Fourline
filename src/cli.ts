@@ -9,6 +9,7 @@ import { ciJob } from "./ci.js";
 import { demo } from "./demo.js";
 import { deliver } from "./delivery.js";
 import { create, operate, switchProvider } from "./engine.js";
+import { factory, factoryStatus } from "./factory.js";
 import { issueWarning } from "./issues.js";
 import { publish, refresh, sync } from "./github.js";
 import { member, providers, requireThat, roles, type Job } from "./model.js";
@@ -26,6 +27,12 @@ const commands: Record<string, [string, number, number, string]> = {
   ],
   doctor: ["  Check configuration and executables", 0, 0, ""],
   refresh: ["ID  Start a fresh revision of a changed GitHub issue", 1, 1, ""],
+  factory: [
+    "(TASK | --file PATH | --issue NUMBER | --resume ID) [--id ID] [--mode supervised] [--json] [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID] [--auto-pr | --auto-merge]",
+    0,
+    1,
+    "file issue resume id mode json include provider reviewer independent-review review-model auto-pr auto-merge",
+  ],
   new: [
     "ID (TASK | --file PATH) [--include PATH ...] [--provider NAME] [--reviewer NAME] [--independent-review] [--review-model ID] [--auto-pr | --auto-merge]",
     1,
@@ -66,6 +73,17 @@ function help(name?: string) {
   console.log("Fourline • from a task to a tested Git branch\nUsage: fourline [-C PATH] COMMAND\n");
   for (const [cmd, [usage]] of Object.entries(commands))
     if (!name || name === cmd) console.log("  " + cmd.padEnd(10) + usage);
+  if (name === "factory")
+    console.log(
+      "\nStart or resume one job. Supervised mode stops for story, plan, checks and commit approval." +
+        "\nUse --id to name a local task or file. Otherwise the task text determines its ID." +
+        "\nChoose delivery at creation. Commit approval stays local by default." +
+        "\n--auto-pr publishes a draft. --auto-merge also attempts a guarded squash merge." +
+        "\n--resume ID uses the saved settings, including any pending delivery." +
+        '\n\n  fourline factory "Keep filters after search" --id filters' +
+        "\n  fourline factory --issue 42 --mode supervised --auto-pr" +
+        "\n  fourline factory --resume filters --json",
+    );
   console.log(
     "\nProviders: " +
       providers.join(", ") +
@@ -75,11 +93,22 @@ function help(name?: string) {
       roles.join(", "),
   );
 }
-function describe(project: Project, j: Job) {
+function describe(project: Project, j: Job, result?: ReturnType<typeof factoryStatus>) {
   const folder = project.files(j.id),
     out = (s: string) => console.log(clean(s));
   out("\n" + j.id + "  [" + j.stage + "]  round " + j.round + "  " + j.branch);
+  if (result)
+    out(
+      "Mode       " +
+        result.mode +
+        " · " +
+        result.stopReason +
+        " · revision " +
+        result.revision.slice(0, 12),
+    );
+  else out("Mode       " + j.mode);
   out("Worktree   " + j.worktree + "\nArtifacts  " + folder);
+  if (j.pr && !j.delivery) out("PR         " + j.pr);
   if (j.delivery) {
     out(
       "GitHub     " +
@@ -151,7 +180,7 @@ function describe(project: Project, j: Job) {
   }
   if (j.stage === "committed")
     out("Commit     " + j.commit!.slice(0, 12) + (j.delivery ? "" : " (local only)"));
-  out("Next       " + hint(j));
+  out("Next       " + (result?.next ?? hint(j)));
 }
 const failed = (job: Job) =>
   !!job.issueState ||
@@ -208,6 +237,7 @@ async function main() {
   const {
     values: v,
     positionals: [cmd, ...args],
+    tokens,
   } = parseArgs({
     options: {
       project: { ...str, short: "C" },
@@ -225,6 +255,9 @@ async function main() {
       include: { ...str, multiple: true },
       file: str,
       issue: str,
+      id: str,
+      mode: str,
+      resume: str,
       label: str,
       run: str,
       log: str,
@@ -243,6 +276,7 @@ async function main() {
     },
     allowPositionals: true,
     strict: true,
+    tokens: true,
   });
   if (v.version) {
     console.log(JSON.parse(read(join(root, "package.json"))).version);
@@ -264,6 +298,14 @@ async function main() {
   requireThat(v.reviewer === undefined || member(providers, v.reviewer), "Invalid reviewer.");
   requireThat(v.role === undefined || member(roles, v.role), "Invalid role.");
   requireThat(!v["auto-pr"] || !v["auto-merge"], "Choose --auto-pr or --auto-merge.");
+  if (cmd === "factory") {
+    const seen = new Set<string>();
+    for (const token of tokens) {
+      if (token.kind !== "option" || token.name === "include") continue;
+      requireThat(!seen.has(token.name), "Specify --" + token.name + " only once.");
+      seen.add(token.name);
+    }
+  }
   if (cmd === "demo") {
     const { project, job } = await demo(v.dir);
     describe(project, job);
@@ -300,6 +342,22 @@ async function main() {
     case "doctor":
       p.doctor();
       return 0;
+    case "factory": {
+      const { job, error } = await factory(p, {
+        task: args[0],
+        file: v.file,
+        issue: v.issue,
+        id: v.id,
+        resume: v.resume,
+        mode: v.mode,
+        settings: options,
+      });
+      const result = factoryStatus(job, error);
+      if (v.json) process.stdout.write(json(result));
+      else describe(p, job, result);
+      if (error) console.error("Fourline: " + error);
+      return Number(!!error || failed(job));
+    }
     case "new":
       requireThat(
         (v.file === undefined) !== (value === undefined),

@@ -72,7 +72,10 @@ export async function sync(project: Project, opts: Options & { label?: string; l
     issue === undefined || (Number.isSafeInteger(issue) && issue > 0),
     "Supply a positive GitHub issue number.",
   );
-  requireThat(Number.isInteger(limit) && limit > 0 && limit <= 100, "Choose a limit from 1 to 100.");
+  requireThat(
+    Number.isInteger(limit) && limit > 0 && limit <= 100,
+    "Choose a limit from 1 to 100.",
+  );
   const records: unknown =
     issue !== undefined
       ? [JSON.parse(gh(project.root, repo, "issue", "view", String(issue), "--json", fields))]
@@ -138,8 +141,12 @@ export function refresh(project: Project, id: string) {
 
 interface Pull {
   url: string;
+  state: string;
+  baseRefName: string;
+  headRefName: string;
   headRefOid: string;
   isCrossRepository: boolean;
+  isDraft: boolean;
 }
 export function publish(project: Project, id: string) {
   return locked(project.lock(id), () => openDraft(project, project.read(id)));
@@ -169,28 +176,41 @@ export function openDraft(project: Project, job: Job) {
       "pr",
       "list",
       "--state",
-      "open",
+      job.delivery ? "all" : "open",
       "--head",
       job.branch,
-      "--base",
-      job.baseBranch,
       "--json",
-      "url,headRefOid,isCrossRepository",
+      "url,state,baseRefName,headRefName,headRefOid,isCrossRepository,isDraft",
     ),
   );
+  requireThat(Array.isArray(pulls), "GitHub returned an invalid pull request list.");
   let url: string;
   if (pulls.length) {
-    const matching = pulls.filter((pr) => !pr.isCrossRepository && pr.headRefOid === job.commit);
+    // A retry must respect a maintainer closing or retargeting the original PR.
+    const [existing] = pulls;
     requireThat(
-      matching.length === 1,
-      "A different open pull request uses this branch. Inspect it on GitHub.",
+      pulls.length === 1 &&
+        existing.state === "OPEN" &&
+        existing.isCrossRepository === false &&
+        existing.baseRefName === job.baseBranch &&
+        existing.headRefName === job.branch &&
+        existing.headRefOid === job.commit &&
+        (!job.delivery || existing.isDraft === true),
+      "A different or closed pull request uses this branch. Inspect it on GitHub.",
     );
-    url = matching[0].url;
+    url = existing.url;
   } else {
     const body = join(project.files(id), "pull-request.md");
     requireThat(existsSync(body), "Missing pull-request.md.");
+    // An interruption can leave an approved commit on GitHub without a PR.
+    const ref = "refs/heads/" + job.branch;
+    const remote = job.delivery ? git(root, "ls-remote", "--refs", "origin", ref) : "";
+    requireThat(
+      !remote || remote === job.commit + "\t" + ref,
+      "The remote job branch points to a different commit. Inspect it on GitHub.",
+    );
     assertCurrent(project, job);
-    git(root, "push", "origin", job.commit + ":refs/heads/" + job.branch);
+    if (!remote) git(root, "push", "origin", job.commit + ":" + ref);
     assertCurrent(project, job);
     url = gh(
       root,
@@ -208,6 +228,8 @@ export function openDraft(project: Project, job: Job) {
       body,
     );
   }
+  const target = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/[1-9]\d*$/.exec(url);
+  requireThat(target?.[1].toLowerCase() === repo.toLowerCase(), "Cannot verify the draft PR URL.");
   job.pr = url;
   job.stage = "published";
   if (job.delivery) job.delivery.status = "draft";

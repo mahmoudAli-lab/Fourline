@@ -4,6 +4,8 @@ Fourline offers two entry points. The default [guided workflow](skills.md) lives
 
 The optional TypeScript CLI owns a separate workflow. Git supplies worktree isolation and content identities. The runner decides which transition is allowed. Each provider sees one role prompt and returns a proposal. Humans make the approval decisions.
 
+The [supervised factory command](operations.md#supervised-factory) selects one saved job or creates one through the existing task and GitHub adapters. It checks the selected job's update time again under the job lock before running the engine. A separate delivery step reads the saved publication policy. Neither step issues approvals. New approval events record `cli` or `demo` as the decision source. This distinguishes scripted demo decisions from explicit commands. It does not authenticate the person running a command.
+
 ## Runner workflow from task to branch
 
 ```mermaid

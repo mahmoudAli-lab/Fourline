@@ -20,6 +20,10 @@ export const gates = {
   "approve-checks": "checks",
   "approve-commit": "commit",
 } as const;
+export function pendingApproval(job: Job) {
+  if (job.mode !== "supervised" || job.issueState || !Object.hasOwn(gates, job.stage)) return null;
+  return gates[job.stage as keyof typeof gates];
+}
 export type Stage =
   | Role
   | keyof typeof gates
@@ -64,6 +68,7 @@ export interface Result {
 export interface LogEvent {
   at: string;
   action: string;
+  approvalSource?: "cli" | "demo";
   provider?: string;
   model?: string;
   requestedModel?: string;
@@ -86,6 +91,7 @@ export interface LogEvent {
 }
 export interface Job {
   version: 1 | 2;
+  mode: "supervised";
   id: string;
   request: string;
   include: string[];
