@@ -39,7 +39,7 @@ See [runner controls](runner-controls.md) for the version 2 settings, spending l
 
 ## Supervised factory
 
-The v0.6.0 preview requires a [source build](../README.md#install-the-optional-runner). Use a trusted Git checkout with a first commit. Run `fourline init` once, review the project configuration and run `fourline doctor`. An automatic provider can make billable calls as soon as the job starts. With `manual`, Fourline writes a prompt and waits for [your reply](providers.md#manual-chatgpt-claude-or-another-assistant).
+[Install the v0.6.0 CLI](../README.md#install-the-optional-runner) or use `npx fourline@0.6.0` in place of `fourline`. Use a trusted Git checkout with a first commit. Run `fourline init` once, review the project configuration and run `fourline doctor`. An automatic provider can make billable calls as soon as the job starts. With `manual`, Fourline writes a prompt and waits for [your reply](providers.md#manual-chatgpt-claude-or-another-assistant).
 
 Choose **one** input. The command starts only the selected job.
 
@@ -119,7 +119,7 @@ After reviewing an approved local commit and its PR text, `fourline pr gh-42` pu
 
 ### Automatic GitHub delivery
 
-These options require a build from this branch. Start from an up-to-date named branch with a GitHub origin, Git push access and a current authenticated GitHub CLI. Check `gh auth status`, `git remote -v`, the target branch, project checks and the provider first. Keep GitHub rules and required checks enabled.
+Start from an up-to-date named branch with a GitHub origin, Git push access and a current authenticated GitHub CLI. Check `gh auth status`, `git remote -v`, the target branch, project checks and the provider first. Keep GitHub rules and required checks enabled.
 
 | Option on `factory`, `new` or `sync` | What happens when you approve the commit |
 | --- | --- |
