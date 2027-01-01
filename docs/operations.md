@@ -12,6 +12,8 @@ Run commands inside the application checkout. Use `fourline -C /path/to/repo COM
 | `fourline usage [ID] --json` | Report tokens, reported and estimated USD, missing measurements and limits. |
 | `fourline budget ID --tokens 200000 --usd 5` | Set or raise limits for this job without starting another model call. |
 | `fourline ci ID --run 123456789` | Analyze a failed workflow at the same revision. Use `--log FILE` for other CI services or `--from JOB` for a committed parent. |
+| `fourline factory "task" --id ID` | Create or resume one supervised job and run it to the next stop. Also accepts a brief file or issue. |
+| `fourline factory --resume ID --json` | Continue one existing job using its saved settings, including any pending delivery. Use `show` for read-only inspection. |
 | `fourline new ID "task"` | Snapshot local settings and create a worktree from the committed revision. Use `--file brief.md` instead of inline text. |
 | `fourline sync --issue 42` | Import a single open GitHub issue as `gh-42`. |
 | `fourline refresh gh-42` | Start a new revision for changed issue requirements. Preserve the old job. |
@@ -34,6 +36,38 @@ Run commands inside the application checkout. Use `fourline -C /path/to/repo COM
 Job IDs use lowercase letters, digits and hyphens, up to 48 characters, starting with a letter or digit. Choose a new ID for a different source revision. An exit code of zero can mean a job is paused for input. Inspect its actual status before continuing an automated workflow.
 
 See [runner controls](runner-controls.md) for the version 2 settings, spending limits, Docker prerequisites and CI repair examples.
+
+## Supervised factory
+
+The v0.6.0 preview requires a [source build](../README.md#install-the-optional-runner). Use a trusted Git checkout with a first commit. Run `fourline init` once, review the project configuration and run `fourline doctor`. An automatic provider can make billable calls as soon as the job starts. With `manual`, Fourline writes a prompt and waits for [your reply](providers.md#manual-chatgpt-claude-or-another-assistant).
+
+Choose **one** input. The command starts only the selected job.
+
+| Start or continue | How Fourline identifies the job |
+| --- | --- |
+| `fourline factory "Keep search filters" --id filters` | A local name. A different task cannot reuse it. |
+| `fourline factory --file brief.md --include src/search.ts` | Without `--id`, a short hash of the trimmed task text identifies a local job. Identical file and inline text share a job. Give a new ID to rerun the same task from a new base. |
+| `fourline factory --issue 42 --mode supervised --auto-pr` | Open issue 42 from the GitHub origin. The first job is `gh-42`. After a refresh, follow the current ID, such as `gh-42-r2`. |
+| `fourline factory --resume filters --json` | Use the exact saved ID and settings. Only `--mode supervised` and `--json` are accepted as job options on resume. |
+
+`supervised` is the default and the only supported execution mode. Older jobs retain all four decisions. You can set `--provider`, `--reviewer`, `--independent-review`, `--review-model` and repeated `--include` paths when creating a job. Repeating the original command preserves the snapshot and any completed work. Conflicting options stop the run. Repeat the original delivery flag or use `--resume ID` after inspecting `fourline show ID`. Resuming can retry a pending push, draft or guarded merge.
+
+For the issue example, inspect `fourline show gh-42` and follow the current prompt. Run each command below only when the corresponding decision is pending and you have reviewed it.
+
+| Inspect | Approve |
+| --- | --- |
+| The story and acceptance criteria | `fourline approve gh-42 story` |
+| The proposed implementation and test plan | `fourline approve gh-42 plan` |
+| The exact patch and project commands, including each repaired patch | `fourline approve gh-42 checks` |
+| The results, reviews, PR text and destination | `fourline approve gh-42 commit` |
+
+Each approval advances the job. Running `factory` repeatedly never grants approval. If the issue changes, inspect `issue.diff` before using `fourline refresh gh-42`. The new revision starts with fresh approvals and local delivery. Use `fourline factory --issue 42` to continue it. See [issue changes](#when-a-github-issue-changes) and [delivery rules](#automatic-github-delivery).
+
+### Reading the result
+
+Add `--json` to write one status object to stdout. It reports `id`, `mode`, `issue`, `revision` (the full request digest), `base`, `branch`, `tree`, `round`, `stage`, `stopReason`, `approval`, `waiting`, `next`, `delivery`, `deliveryStatus`, `commit` and `pr`. The output omits task text, prompts, model replies and command logs. The PR URL and branch name can still identify a private project.
+
+An exit code of zero includes normal stops such as `manual-response`, `approval-required`, `needs-info` and `waiting-for-ci`. Inspect the result before continuing. Treat `next` as a suggestion for a person. Never execute it automatically. Issue changes, budget pauses, blocked or declined work, delivery requiring human intervention and errors exit nonzero. Diagnostics go to stderr. Input and lookup failures before a job is selected can leave stdout empty.
 
 ## GitHub issue workflow
 
@@ -87,13 +121,13 @@ After reviewing an approved local commit and its PR text, `fourline pr gh-42` pu
 
 These options require a build from this branch. Start from an up-to-date named branch with a GitHub origin, Git push access and a current authenticated GitHub CLI. Check `gh auth status`, `git remote -v`, the target branch, project checks and the provider first. Keep GitHub rules and required checks enabled.
 
-| Option on `new` or `sync` | What happens when you approve the commit |
+| Option on `factory`, `new` or `sync` | What happens when you approve the commit |
 | --- | --- |
 | Neither | Commit locally. Run `fourline pr ID` separately to open a draft. |
 | `--auto-pr` | Push the approved commit and open one draft PR. |
 | `--auto-merge` | Open the draft, mark eligible work ready, wait for CI and attempt a squash merge. |
 
-Use exactly one option per job. Project files, issue text and a later sync cannot enable or upgrade delivery. Refreshing an issue creates a local-only revision. For example, in a repository already configured for a provider, import one issue and inspect the job.
+Use at most one delivery option per job. Project files, issue text and a later sync cannot enable or upgrade delivery. Refreshing an issue creates a local-only revision. In a repository already configured for a provider, you can import one issue and inspect the job.
 
 ```sh
 fourline sync --issue 42 --auto-pr
@@ -101,7 +135,7 @@ fourline run gh-42
 fourline show gh-42
 ```
 
-Approve each checkpoint separately when satisfied. Before commit approval, inspect `pull-request.md` for confidential details, unintended mentions and issue links. Check the printed GitHub target. A failed push or PR creation can leave a local commit or remote branch. Inspect both, then resume with `fourline run gh-42`. The runner looks for an existing PR with the same base, branch and commit.
+Approve each checkpoint separately when satisfied. Before commit approval, inspect `pull-request.md` for confidential details, unintended mentions and issue links. Check the printed GitHub target. A failed push or PR creation can leave a local commit or remote branch. Inspect both, then resume with `fourline factory --resume gh-42` or `fourline run gh-42`. Automatic delivery reuses an existing branch at the exact approved commit and a single matching open draft. A different remote commit, a closed or retargeted PR, or multiple matches stop the retry.
 
 **Merge policy.** High-risk work and sensitive paths, including project security patterns and common authentication, deployment, migration and dependency files, stay in draft. For eligible work, Fourline requires the same repository, branch names, head commit, unchanged base and current issue requirements. It requires a clean GitHub merge state, no outstanding review requirement and a nonempty set of successful check runs or commit statuses. Skipped, failed, unrecognized or potentially truncated results do not authorize a merge. The runner repeats the approved local commands on the committed tree, checks GitHub again and requests squash merge with the expected head SHA. GitHub enforces branch rules. No force push, administrative override or deployment is requested.
 

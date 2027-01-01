@@ -10,6 +10,10 @@ This is a sequence of priorities. Dates depend on validation and maintainer revi
 - **[Review controls](docs/providers.md#require-an-independent-reviewer)** can require a separate reviewer. Imported GitHub issues pause for fresh approval if their requirements change.
 - **[Runner controls](docs/runner-controls.md)** include optional Docker checks, token and cost reporting, budgets and CI repair jobs.
 
+## In progress for v0.6.0
+
+Start one supervised job from a task, file or GitHub issue with [`fourline factory`](docs/operations.md#supervised-factory). Resume it at the next decision, review repaired changes and optionally open a single draft after commit approval. Verify that repeating the command preserves the job and that changed requirements stop it. Parallel specialist reviews and opt-in GitHub delivery share the same four decisions.
+
 ## Next milestones
 
 | Priority | What people should be able to do | How we will know it works |

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Start or resume one supervised job with `fourline factory` in the v0.6.0 preview. Choose a task, file or GitHub issue. Get the next action and stop reason in text or JSON. All four decisions still require explicit approval.
+- Recover an interrupted automatic draft by reusing the approved remote commit or matching draft. Stop on conflicting branches or pull requests.
 - Run automated reviewers concurrently and include separate UI and UX reviews alongside accessibility on interface changes. Capped jobs and manual responses retain sequential processing.
 - Select `--auto-pr` or `--auto-merge` on new jobs to publish at commit approval. Automatic merging requires passing checks and an unchanged, eligible PR. Existing jobs and workflows default to local commits.
 

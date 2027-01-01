@@ -35,7 +35,7 @@ function validateConfig(cfg: unknown): asserts cfg is Config {
   requireThat(isObject(cfg), "Expected a Fourline configuration object.");
   requireThat(
     !["delivery", "autoPr", "autoPR", "autoMerge"].some((key) => Object.hasOwn(cfg, key)),
-    "Set --auto-pr or --auto-merge explicitly on new or sync. Project files cannot enable publishing.",
+    "Set --auto-pr or --auto-merge on factory, new or sync. Project files cannot enable publishing.",
   );
   // A v1 runner silently ignores unknown fields. Prevent a downgrade from
   // turning isolated checks into host commands or dropping a spending limit.
@@ -312,6 +312,12 @@ export class Project {
     requireThat(
       (job.version === 1 || job.version === 2) && job.id === id && job.branch === "fourline/" + id,
       "Invalid saved job.",
+    );
+    // Jobs saved before the mode field already require all four approvals.
+    if (job.mode === undefined) job.mode = "supervised";
+    requireThat(
+      job.mode === "supervised",
+      "Unsupported saved job mode. Only supervised is available.",
     );
     validate(job.config, job.history);
     if (job.delivery !== undefined) {

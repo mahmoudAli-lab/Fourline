@@ -194,6 +194,109 @@ test("an edited issue after publishing stops a pending merge", (t) => {
   assert.equal(p.calls("pr merge").length, 0);
 });
 
+test("factory works on one issue and opens one draft only after commit approval", (t) => {
+  const p = setup(t);
+  p.create("unrelated");
+  const args = ["factory", "--issue", "12", "--mode", "supervised", "--auto-pr", "--json"];
+  const start = JSON.parse(p.run(...args));
+  assert.equal(start.id, "gh-12");
+  assert.equal(start.approval, "story");
+  assert.equal(start.delivery, "draft");
+  assert.deepEqual(JSON.parse(p.run(...args)), start);
+  for (const step of ["story", "plan", "checks"]) p.run("approve", start.id, step);
+  assert.equal(JSON.parse(p.run(...args)).approval, "commit");
+  assert.equal(p.calls("push").length, 0);
+  assert.equal(p.calls("pr create").length, 0);
+  p.run("approve", start.id, "commit");
+  const end = JSON.parse(p.run(...args));
+  assert.equal(end.stage, "published");
+  assert.equal(end.deliveryStatus, "draft");
+  assert.equal(end.pr, url);
+  assert.equal(p.calls("push").length, 1);
+  assert.equal(p.calls("pr create").length, 1);
+  assert.equal(p.calls("pr ready").length, 0);
+  assert.equal(p.calls("pr merge").length, 0);
+  assert.equal(p.job("unrelated").stage, "intake");
+});
+
+test("factory pauses on issue edits, follows refresh and never inherits an old approval", (t) => {
+  const p = setup(t);
+  const args = ["factory", "--issue", "12", "--json"];
+  const start = JSON.parse(p.run(...args));
+  p.run("approve", start.id, "story");
+  assert.match(p.fail(...args, "--auto-merge"), /cannot change/);
+  p.set({ issue: { ...issue, body: "New acceptance criteria" } });
+  const changed = JSON.parse(p.fail(...args));
+  assert.equal(changed.stopReason, "issue-changed");
+  assert.equal(changed.approval, null);
+  assert.equal(changed.next, "fourline refresh gh-12");
+  p.run("refresh", start.id);
+  const next = JSON.parse(p.run(...args));
+  assert.equal(next.id, "gh-12-r2");
+  assert.notEqual(next.revision, start.revision);
+  assert.equal(next.approval, "story");
+  assert.equal(next.delivery, "local");
+  p.set({ issue: { ...issue, state: "CLOSED" } });
+  assert.equal(JSON.parse(p.fail(...args)).stopReason, "issue-closed");
+  assert.equal(p.calls("push").length, 0);
+});
+
+test("factory safely recovers an interrupted draft without a second push", (t) => {
+  const p = setup(t, { createError: true });
+  const id = "gh-12";
+  p.run("factory", "--issue", "12", "--auto-pr");
+  for (const step of ["story", "plan", "checks"]) p.run("approve", id, step);
+  assert.match(p.fail("approve", id, "commit"), /Lost connection after push/);
+  const { commit } = p.job(id);
+  assert.ok(commit);
+  const args = ["factory", "--resume", id, "--json"];
+  assert.match(p.fail("factory", "--issue", "12"), /differ from saved/);
+  p.set({ remoteHead: "b".repeat(40) });
+  assert.match(p.fail(...args), /remote job branch points to a different commit/);
+  assert.equal(p.calls("pr create").length, 1);
+  p.set({ createError: false, remoteHead: commit });
+  const result = JSON.parse(p.run(...args));
+  assert.equal(result.pr, url);
+  assert.equal(result.commit, commit);
+  assert.equal(p.calls("pr create").length, 2);
+  assert.equal(p.calls("push").length, 1);
+});
+
+test("resume only reuses a single matching draft after losing the create response", (t) => {
+  const p = setup(t, { createError: true });
+  p.run("factory", "Increase n", "--id", "two", "--auto-pr");
+  p.advance("story", "plan", "checks");
+  p.fail("approve", "two", "commit");
+  const args = ["factory", "--resume", "two", "--json"];
+  const draft = {
+    url,
+    state: "OPEN",
+    baseRefName: "main",
+    headRefName: "fourline/two",
+    headRefOid: p.job().commit,
+    isCrossRepository: false,
+    isDraft: true,
+  };
+  for (const existing of [
+    [{ ...draft, state: "CLOSED" }],
+    [{ ...draft, headRefName: "fourline/another" }],
+    [{ ...draft, url: "https://github.com/org/other/pull/42" }],
+    [{ ...draft, baseRefName: "other" }],
+    [{ ...draft, isDraft: false }],
+    [draft, draft],
+    {},
+  ]) {
+    p.set({ existing });
+    assert.match(p.fail(...args), /"stopReason":\s*"error"/);
+  }
+  p.set({ existing: [draft] });
+  assert.equal(JSON.parse(p.run(...args)).pr, url);
+  const list = p.calls("pr list")[0].args;
+  assert.equal(list[list.indexOf("--state") + 1], "all");
+  assert.equal(p.calls("push").length, 1);
+  assert.equal(p.calls("pr create").length, 1);
+});
+
 test("all CI statuses must explicitly pass and the merge must be clean", () => {
   const success = { __typename: "StatusContext", state: "SUCCESS" };
   const ready = {

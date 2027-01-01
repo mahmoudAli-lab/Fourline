@@ -106,7 +106,13 @@ function evidence(project: Project, job: Job) {
       git(root, "rev-parse", "HEAD^{tree}") === job.verifiedTree &&
       job.authorizedTree === job.tree &&
       job.tree === job.verifiedTree &&
-      job.history.some((e) => e.action === "approved-commit" && e.tree === job.tree) &&
+      // Older CLI jobs predate the approvalSource field. Never use a scripted demo decision.
+      job.history.some(
+        (e) =>
+          e.action === "approved-commit" &&
+          e.tree === job.tree &&
+          (e.approvalSource === undefined || e.approvalSource === "cli"),
+      ) &&
       job.checkSummary.length === job.config.checks.length &&
       job.checkSummary.every((c) => c.exit === 0) &&
       !job.findings.length &&

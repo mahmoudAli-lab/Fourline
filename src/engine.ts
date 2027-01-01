@@ -3,8 +3,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { atomic, duration, git, locked, message, now, read, stat } from "./core.js";
 import {
-  gates,
   member,
+  pendingApproval,
   requireThat,
   reviewers,
   roles,
@@ -60,6 +60,7 @@ export async function create(
     }
     const job: Job = {
       version: opts.ci ? 2 : config.version,
+      mode: "supervised",
       id,
       request: opts.issue ? task : task.trim(),
       include,
@@ -321,11 +322,8 @@ function gate(project: Project, job: Job) {
   }
   project.save(job);
 }
-function approve(project: Project, job: Job, step: string) {
-  requireThat(
-    Object.hasOwn(gates, job.stage) && gates[job.stage as keyof typeof gates] === step,
-    "Cannot approve " + step + " from " + job.stage + ".",
-  );
+function approve(project: Project, job: Job, step: string, approvalSource: "cli" | "demo") {
+  requireThat(pendingApproval(job) === step, "Cannot approve " + step + " from " + job.stage + ".");
   const root = verify(job);
   if (step === "story") job.stage = "plan";
   else if (step === "plan") {
@@ -358,7 +356,7 @@ function approve(project: Project, job: Job, step: string) {
       job.findings = ["A commit hook changed the approved tree. Inspect the local commit."];
     }
   }
-  event(job, "approved-" + step, { tree: job.tree, issueDigest: job.issueDigest });
+  event(job, "approved-" + step, { approvalSource, tree: job.tree, issueDigest: job.issueDigest });
   project.save(job);
 }
 function feedback(project: Project, job: Job, note: string) {
@@ -380,6 +378,7 @@ export function operate(
   project: Project,
   id: string,
   opts: {
+    expectedUpdate?: string;
     step?: string;
     note?: string;
     recheck?: boolean;
@@ -389,9 +388,13 @@ export function operate(
 ) {
   return locked(project.lock(id), async () => {
     const job = project.read(id);
+    requireThat(
+      opts.expectedUpdate === undefined || job.updated === opts.expectedUpdate,
+      "The job changed before it could start. Inspect fourline show " + id + " and retry.",
+    );
     assertCurrent(project, job);
     checkRequestedModels(job.config);
-    if (opts.step !== undefined) approve(project, job, opts.step);
+    if (opts.step !== undefined) approve(project, job, opts.step, opts.fixture ? "demo" : "cli");
     else if (opts.note !== undefined) feedback(project, job, opts.note);
     else if (opts.recheck) {
       requireThat(
