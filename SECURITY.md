@@ -29,7 +29,11 @@ Usage reports disclose provider activity and may include model names. Protect th
 
 Manual mode writes a local prompt. Direct API modes send the prompt, which may contain the task, selected source code, project context, file names, test command arguments, prior decisions and a diff. The default omits raw failed check output from the repair prompt. CLI providers can gather additional context. Review any uploaded files and restrict access to job directories. Keep secrets out of all prompts, configs and logs. Apply your organization’s data residency, model approval and retention rules.
 
-The private dashboard includes project and branch names, task titles, file names, check results, Git identifiers and timing. The optional `board --details` writes role summaries, including the story, plan and reviewer comments, to a separate private file. Review any snapshot before sharing. Only an explicit `fourline pr` publishes through the built-in GitHub integration. Read the PR text first. It may contain model-generated links, mentions or issue references. Never attach job data to a public issue.
+The private dashboard includes project and branch names, task titles, file names, check results, Git identifiers and timing. The optional `board --details` writes role summaries, including the story, plan and reviewer comments, to a separate private file. Review any snapshot before sharing. By default only `fourline pr` publishes. With `--auto-pr` or `--auto-merge` on a new job, commit approval also publishes. Read the PR text and verify the target first. It may contain model-generated links, mentions or issue references. Never attach job data to a public issue.
+
+## Opt-in GitHub delivery
+
+For automatic merge use a trusted checkout, least-privilege GitHub credentials and protected branches with up-to-date required checks. Approval also permits a second run of the configured checks on the committed tree. The runner checks the base revision and supplies an expected head SHA to GitHub. A base or issue change in the interval between a read and the merge request is still possible. Branch rules and independent review remain important. Path matching cannot classify all business risks. Use draft-only delivery when the change needs a human decision on GitHub. See [delivery rules](docs/operations.md#automatic-github-delivery).
 
 ## Reporting an issue
 
